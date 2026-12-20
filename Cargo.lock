@@ -2958,6 +2958,9 @@ name = "luise-lanne"
 version = "0.1.0"
 dependencies = [
  "dioxus",
+ "js-sys",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

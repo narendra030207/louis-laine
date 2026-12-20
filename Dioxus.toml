@@ -1,9 +1,9 @@
 [application]
+name = "luise-lanne"
+asset_dir = "public"
+out_dir = "dist"
 
 [web.app]
-
-# HTML title tag content
-title = "luise-lanne"
 
 # include `assets` in web platform
 [web.resource]
@@ -19,3 +19,6 @@ script = []
 # Javascript code file
 # serve: [dev-server] only
 script = []
+
+[bundle]
+identifier = "com.luise-lanne"
