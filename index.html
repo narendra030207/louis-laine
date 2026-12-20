@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" type="image/png" href="/icon-192.png">
+    <meta name="referrer" content="no-referrer">
+
+    <!-- PWA & Mobile App Meta Tags -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAFA">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080709">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LUISE LANNE">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="LUISE LANNE">
+
+    <title>LUISE LANNE — Haute Couture Atelier</title>
+
+    <!-- Online-First PWA Lifecycle (matches AirlogCloud & Home) -->
+    <script>
+      (function() {
+        window.deferredInstallPrompt = null;
+
+        window.__luiseIsLoopbackHost = function(hostname) {
+          var h = (hostname || window.location.hostname || '').toLowerCase();
+          return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost');
+        };
+
+        window.__luiseIsStandaloneWindow = function() {
+          return window.matchMedia('(display-mode: standalone)').matches ||
+                 window.matchMedia('(display-mode: minimal-ui)').matches ||
+                 window.matchMedia('(display-mode: fullscreen)').matches ||
+                 window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+                 window.navigator.standalone === true ||
+                 window.location.search.includes('source=pwa');
+        };
+
+        window.isPWAInstalled = function() {
+          if (window.__luiseIsStandaloneWindow()) {
+            try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+            return true;
+          }
+          if (window.deferredInstallPrompt) {
+            return false;
+          }
+          try {
+            return localStorage.getItem('luise_pwa_installed') === 'true';
+          } catch(_) {
+            return false;
+          }
+        };
+
+        window.__luiseDetectInstalledPWA = async function() {
+          if (window.__luiseIsStandaloneWindow()) {
+            try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+            return true;
+          }
+          if (window.deferredInstallPrompt) {
+            return false;
+          }
+          try {
+            if (typeof navigator.getInstalledRelatedApps === 'function') {
+              var related = await navigator.getInstalledRelatedApps();
+              if (Array.isArray(related) && related.length > 0) {
+                localStorage.setItem('luise_pwa_installed', 'true');
+                return true;
+              }
+            }
+          } catch(_) {}
+          return window.isPWAInstalled();
+        };
+
+        window.__pwaIsInstalled = window.isPWAInstalled();
+
+        // Purge legacy caches so server updates are always instant
+        if ('caches' in window) {
+          caches.keys().then(function(keys) {
+            return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+          }).catch(function() {});
+        }
+
+        // Register Service Worker for offline 3D fallback & server-unreachable handling
+        if ('serviceWorker' in navigator) {
+          if (window.__luiseIsLoopbackHost()) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              for (var i = 0; i < regs.length; i++) regs[i].unregister();
+            });
+          } else {
+            window.addEventListener('load', function() {
+              navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+                .then(function(reg) {
+                  reg.update().catch(function() {});
+                  if (navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.controller.postMessage({ type: 'PURGE_APP_CACHES' });
+                  }
+                })
+                .catch(function(err) {
+                  console.error('SW registration failed:', err);
+                });
+            });
+          }
+        }
+
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.deferredInstallPrompt = e;
+          try { localStorage.removeItem('luise_pwa_installed'); } catch(_) {}
+          window.__pwaIsInstalled = false;
+          window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: false } }));
+          window.dispatchEvent(new CustomEvent('pwa-installable'));
+        });
+
+        window.addEventListener('appinstalled', function() {
+          window.deferredInstallPrompt = null;
+          try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+          window.__pwaIsInstalled = true;
+          window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: true } }));
+          window.dispatchEvent(new CustomEvent('pwa-installed'));
+        });
+
+        // Helper callable from Dioxus UI button
+        window.promptLuiseInstall = async function() {
+          if (window.deferredInstallPrompt) {
+            try {
+              window.deferredInstallPrompt.prompt();
+              var choice = await window.deferredInstallPrompt.userChoice;
+              if (choice && choice.outcome === 'accepted') {
+                window.deferredInstallPrompt = null;
+                try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+                window.__pwaIsInstalled = true;
+                window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: true } }));
+                return 'accepted';
+              }
+              return 'dismissed';
+            } catch(_) {
+              return 'error';
+            }
+          }
+          return window.isPWAInstalled() ? 'already_installed' : 'unavailable';
+        };
+      })();
+    </script>
+
+    <!-- Dioxus automatically injects head elements here -->
+    <style>
+      /* Inline critical preloader styles to prevent FOUC */
+      body, html {
+        margin: 0 !important;
+        padding: 0 !important;
+        background-color: #080709;
+        color: #f6f0e6;
+        font-family: ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Lock scrolling during boot */
+      body { overflow: hidden; }
+      body.app-loaded { overflow-y: auto; overflow-x: hidden; }
+
+      #main {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.5s ease-out, visibility 0.5s;
+      }
+
+      .app-loaded #main {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      /* Splash Preloader (AirlogCloud & Home architecture, Luise Lanne luxury palette) */
+      #preloader {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: radial-gradient(circle at 50% 42%, #18131d 0%, #080709 68%);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        transition: opacity 0.45s cubic-bezier(0.2, 0, 0, 1), visibility 0.45s;
+      }
+
+      .preloader-logo {
+        width: 68px;
+        height: 68px;
+        color: #f0d399;
+        animation: md3-scale-in 0.8s cubic-bezier(0.2, 0, 0, 1) forwards;
+        shape-rendering: geometricPrecision;
+        transform: translateZ(0);
+        backface-visibility: hidden;
+        filter: drop-shadow(0 0 24px rgba(212, 175, 106, 0.35));
+      }
+
+      .preloader-wordmark {
+        font-family: 'Didot', 'Bodoni MT', 'Playfair Display', Georgia, serif;
+        font-size: 13px;
+        letter-spacing: 0.38em;
+        text-transform: uppercase;
+        color: #f6f0e6;
+        opacity: 0;
+        animation: md3-scale-in 0.9s cubic-bezier(0.2, 0, 0, 1) 0.1s forwards;
+      }
+
+      @keyframes md3-scale-in {
+        0% { transform: scale(0.84); opacity: 0; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+
+      .md3-progress {
+        width: 168px;
+        height: 3px;
+        background-color: rgba(212, 175, 106, 0.18);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .md3-progress::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; bottom: 0;
+        background: linear-gradient(90deg, #b58c48, #f3da9f, #d4af6a);
+        border-radius: 4px;
+        width: 100%;
+        animation: md3-indeterminate 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        transform-origin: 0% 50%;
+      }
+
+      @keyframes md3-indeterminate {
+        0% { transform: translateX(-100%) scaleX(0.2); }
+        50% { transform: translateX(0) scaleX(0.5); }
+        100% { transform: translateX(100%) scaleX(0.2); }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- MODERN SPLASH PRELOADER -->
+    <div id="preloader" aria-label="Loading LUISE LANNE">
+      <svg class="preloader-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="44" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.72" />
+        <circle cx="50" cy="50" r="37" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.32" stroke-dasharray="3 4" />
+        <text x="50" y="59" text-anchor="middle" fill="currentColor" font-family="Georgia, Didot, serif" font-size="30" letter-spacing="2">LL</text>
+      </svg>
+      <div class="preloader-wordmark">LUISE LANNE</div>
+      <div class="md3-progress"></div>
+    </div>
+
+    <!-- DIOXUS INJECTS UI HERE -->
+    <div id="main"></div>
+
+    <!-- Fallback safety unlock in case WASM takes longer or JS event triggers early -->
+    <script>
+      setTimeout(function() {
+        if (!document.body.classList.contains('app-loaded')) {
+          var main = document.getElementById('main');
+          if (main && main.children && main.children.length > 0) {
+            document.body.classList.add('app-loaded');
+            var loader = document.getElementById('preloader');
+            if (loader) loader.remove();
+          }
+        }
+      }, 4500);
+    </script>
+
+    <!-- PWA Zoom Lock (matches AirlogCloud & Home) -->
+    <script>
+      (function() {
+        function isPWA() {
+          return window.matchMedia('(display-mode: standalone)').matches ||
+                 window.matchMedia('(display-mode: minimal-ui)').matches ||
+                 window.matchMedia('(display-mode: fullscreen)').matches ||
+                 window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+                 window.navigator.standalone === true ||
+                 (window.matchMedia('(display-mode: browser)').matches === false);
+        }
+
+        if (isPWA()) {
+          let meta = document.querySelector('meta[name="viewport"]');
+          if (meta) {
+            meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover';
+          }
+
+          document.documentElement.style.touchAction = 'pan-x pan-y';
+          document.body.style.touchAction = 'pan-x pan-y';
+
+          const preventZoom = function(e) {
+            if (e.ctrlKey || e.metaKey) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+            }
+          };
+
+          const preventKeyZoom = function(e) {
+            if ((e.ctrlKey || e.metaKey) &&
+                (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0' ||
+                 e.code === 'NumpadAdd' || e.code === 'NumpadSubtract' || e.code === 'Equal' || e.code === 'Minus')) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+            }
+          };
+
+          const opts = { passive: false, capture: true };
+
+          window.addEventListener('wheel', preventZoom, opts);
+          document.addEventListener('wheel', preventZoom, opts);
+          window.addEventListener('mousewheel', preventZoom, opts);
+          document.addEventListener('mousewheel', preventZoom, opts);
+          window.addEventListener('DOMMouseScroll', preventZoom, opts);
+          document.addEventListener('DOMMouseScroll', preventZoom, opts);
+
+          window.addEventListener('keydown', preventKeyZoom, opts);
+          document.addEventListener('keydown', preventKeyZoom, opts);
+          window.addEventListener('keypress', preventKeyZoom, opts);
+          window.addEventListener('keyup', preventKeyZoom, opts);
+
+          const preventPinch = function(e) {
+            if (e.touches && e.touches.length > 1) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+            }
+          };
+          window.addEventListener('touchstart', preventPinch, opts);
+          document.addEventListener('touchstart', preventPinch, opts);
+          window.addEventListener('touchmove', preventPinch, opts);
+          document.addEventListener('touchmove', preventPinch, opts);
+
+          const preventGesture = function(e) { e.preventDefault(); e.stopPropagation(); };
+          window.addEventListener('gesturestart', preventGesture, opts);
+          window.addEventListener('gesturechange', preventGesture, opts);
+          window.addEventListener('gestureend', preventGesture, opts);
+
+          let lastTouchEnd = 0;
+          document.addEventListener('touchend', function(e) {
+            let now = (new Date()).getTime();
+            if (now - lastTouchEnd <= 300) {
+              e.preventDefault();
+            }
+            lastTouchEnd = now;
+          }, opts);
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -48,16 +48,36 @@ impl AmbientParticle {
     }
 }
 
+pub struct RenderParams {
+    pub runway_mode: bool,
+    pub light_x: f64,
+    pub light_y: f64,
+    pub dt: f64,
+}
+
+struct SpotlightBeam {
+    ox: f64,
+    oy: f64,
+    tx: f64,
+    ty: f64,
+    spread: f64,
+    rgb: (u8, u8, u8),
+    alpha: f64,
+}
+
 pub fn render_scene(
     ctx: &CanvasRenderingContext2d,
     sim: &ClothSim,
     particles: &mut [AmbientParticle],
     state: &DesignState,
-    runway_mode: bool,
-    light_x: f64,
-    light_y: f64,
-    dt: f64,
+    params: RenderParams,
 ) {
+    let RenderParams {
+        runway_mode,
+        light_x,
+        light_y,
+        dt,
+    } = params;
     let w = sim.width;
     let h = sim.height;
     if w < 10.0 || h < 10.0 {
@@ -90,27 +110,27 @@ pub fn render_scene(
     };
     draw_spotlight_beam(
         ctx,
-        w * 0.24,
-        -40.0,
-        w * 0.50 + sweep,
-        h * 0.88,
-        190.0,
-        kr,
-        kg,
-        kb,
-        if runway_mode { 0.14 } else { 0.08 },
+        SpotlightBeam {
+            ox: w * 0.24,
+            oy: -40.0,
+            tx: w * 0.50 + sweep,
+            ty: h * 0.88,
+            spread: 190.0,
+            rgb: (kr, kg, kb),
+            alpha: if runway_mode { 0.14 } else { 0.08 },
+        },
     );
     draw_spotlight_beam(
         ctx,
-        w * 0.76,
-        -40.0,
-        w * 0.50 - sweep * 0.7,
-        h * 0.88,
-        180.0,
-        rr,
-        rg,
-        rb,
-        if runway_mode { 0.12 } else { 0.07 },
+        SpotlightBeam {
+            ox: w * 0.76,
+            oy: -40.0,
+            tx: w * 0.50 - sweep * 0.7,
+            ty: h * 0.88,
+            spread: 180.0,
+            rgb: (rr, rg, rb),
+            alpha: if runway_mode { 0.12 } else { 0.07 },
+        },
     );
 
     // Runway camera flash pops
@@ -390,28 +410,24 @@ pub fn render_scene(
     }
 }
 
-fn draw_spotlight_beam(
-    ctx: &CanvasRenderingContext2d,
-    ox: f64,
-    oy: f64,
-    tx: f64,
-    ty: f64,
-    spread: f64,
-    r: u8,
-    g: u8,
-    b: u8,
-    alpha: f64,
-) {
-    let grad = ctx.create_linear_gradient(ox, oy, tx, ty);
-    let _ = grad.add_color_stop(0.0, &format!("rgba({},{},{},{:.3})", r, g, b, alpha * 1.6));
-    let _ = grad.add_color_stop(0.65, &format!("rgba({},{},{},{:.3})", r, g, b, alpha * 0.4));
+fn draw_spotlight_beam(ctx: &CanvasRenderingContext2d, beam: SpotlightBeam) {
+    let (r, g, b) = beam.rgb;
+    let grad = ctx.create_linear_gradient(beam.ox, beam.oy, beam.tx, beam.ty);
+    let _ = grad.add_color_stop(
+        0.0,
+        &format!("rgba({},{},{},{:.3})", r, g, b, beam.alpha * 1.6),
+    );
+    let _ = grad.add_color_stop(
+        0.65,
+        &format!("rgba({},{},{},{:.3})", r, g, b, beam.alpha * 0.4),
+    );
     let _ = grad.add_color_stop(1.0, &format!("rgba({},{},{},0)", r, g, b));
     ctx.set_fill_style_canvas_gradient(&grad);
     ctx.begin_path();
-    ctx.move_to(ox - 16.0, oy);
-    ctx.line_to(ox + 16.0, oy);
-    ctx.line_to(tx + spread, ty);
-    ctx.line_to(tx - spread, ty);
+    ctx.move_to(beam.ox - 16.0, beam.oy);
+    ctx.line_to(beam.ox + 16.0, beam.oy);
+    ctx.line_to(beam.tx + beam.spread, beam.ty);
+    ctx.line_to(beam.tx - beam.spread, beam.ty);
     ctx.close_path();
     ctx.fill();
 }

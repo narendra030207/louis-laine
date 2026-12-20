@@ -1,3 +1,4 @@
+use crate::engine::PointerState;
 use crate::state::{DesignState, Silhouette};
 
 pub const COLS: usize = 24;
@@ -231,16 +232,12 @@ impl ClothSim {
         dt: f64,
         state: &DesignState,
         runway_mode: bool,
-        pointer_down: bool,
-        pointer_x: f64,
-        pointer_y: f64,
-        pointer_vx: f64,
-        pointer_vy: f64,
+        pointer: &PointerState,
     ) {
         if state.paused {
             return;
         }
-        let dt_clamped = dt.min(0.032).max(0.008);
+        let dt_clamped = dt.clamp(0.008, 0.032);
         self.time += dt_clamped;
 
         let (_, grav_scale, _) = state.fabric.physics_defaults();
@@ -310,22 +307,22 @@ impl ClothSim {
                 // Interactive drag & swirl impulse
                 let mut ix = 0.0;
                 let mut iy = 0.0;
-                if pointer_down {
-                    let dx = p.x - pointer_x;
-                    let dy = p.y - pointer_y;
+                if pointer.down {
+                    let dx = p.x - pointer.x;
+                    let dy = p.y - pointer.y;
                     let d2 = dx * dx + dy * dy;
                     let radius = 115.0;
                     if d2 < radius * radius {
                         let falloff = 1.0 - (d2.sqrt() / radius);
-                        ix = pointer_vx * falloff * 0.72;
-                        iy = pointer_vy * falloff * 0.72;
+                        ix = pointer.vx * falloff * 0.72;
+                        iy = pointer.vy * falloff * 0.72;
                     }
                 } else {
                     // Subtle hover breeze near cursor
-                    let dx = p.x - pointer_x;
-                    let dy = p.y - pointer_y;
+                    let dx = p.x - pointer.x;
+                    let dy = p.y - pointer.y;
                     let d2 = dx * dx + dy * dy;
-                    if d2 < 90.0 * 90.0 && pointer_x > 1.0 {
+                    if d2 < 90.0 * 90.0 && pointer.x > 1.0 {
                         let falloff = 1.0 - (d2.sqrt() / 90.0);
                         ix = dx.signum() * falloff * 0.35;
                     }

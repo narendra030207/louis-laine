@@ -5,6 +5,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
+use crate::engine::RafCallback;
+
 struct RibbonNode {
     phase: f64,
     amp: f64,
@@ -72,7 +74,7 @@ pub fn start_hero_bg(canvas_id: String, stop_flag: Rc<RefCell<bool>>) {
 
     let start_ms = window.performance().map(|p| p.now()).unwrap_or(0.0);
 
-    let f: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    let f: RafCallback = Rc::new(RefCell::new(None));
     let g = f.clone();
 
     *g.borrow_mut() = Some(Closure::new(move || {

@@ -11,8 +11,10 @@ use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlAnchorElement, HtmlCanvasElement};
 
 use crate::engine::cloth::ClothSim;
-use crate::engine::renderer::{render_scene, AmbientParticle};
+use crate::engine::renderer::{render_scene, AmbientParticle, RenderParams};
 use crate::state::DesignState;
+
+pub type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
 
 /// Shared pointer state pushed from DOM events into the live Verlet loop.
 #[derive(Default, Clone, Copy)]
@@ -94,7 +96,7 @@ pub fn start_cloth_engine(
     let mut fps_accum = 0.0;
     let mut fps_frames = 0u32;
 
-    let f: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    let f: RafCallback = Rc::new(RefCell::new(None));
     let g = f.clone();
 
     *g.borrow_mut() = Some(Closure::new(move || {
@@ -157,16 +159,7 @@ pub fn start_cloth_engine(
             }
         }
 
-        sim.step(
-            dt,
-            &state,
-            runway_mode,
-            ptr.down,
-            ptr.x,
-            ptr.y,
-            ptr.vx,
-            ptr.vy,
-        );
+        sim.step(dt, &state, runway_mode, &ptr);
         // Decay pointer velocity
         ptr.vx *= 0.80;
         ptr.vy *= 0.80;
@@ -188,10 +181,12 @@ pub fn start_cloth_engine(
             &sim,
             &mut particles,
             &state,
-            runway_mode,
-            light_x,
-            light_y,
-            dt,
+            RenderParams {
+                runway_mode,
+                light_x,
+                light_y,
+                dt,
+            },
         );
 
         if let Some(cb) = f.borrow().as_ref() {

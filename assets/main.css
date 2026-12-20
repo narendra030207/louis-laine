@@ -70,6 +70,7 @@ body::before {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    padding-top: 68px;
 }
 
 /* Scrollbar styling */
@@ -92,14 +93,16 @@ body::before {
    NAVBAR
    ============================================================================ */
 .ll-nav {
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 50;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 14px 28px;
-    background: rgba(8, 7, 9, 0.72);
+    background: rgba(8, 7, 9, 0.78);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
     border-bottom: 1px solid var(--border-subtle);
@@ -188,6 +191,163 @@ body::before {
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+/* PWA Install / Uninstall Icon Button (matches AirlogCloud & Home) */
+.pwa-btn-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.pwa-icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-icon-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--gold-bright);
+    background: var(--gold-dim);
+}
+
+.pwa-icon-btn.installed:hover {
+    border-color: rgba(244, 63, 94, 0.55);
+    color: #fb7185;
+    background: rgba(244, 63, 94, 0.14);
+}
+
+.pwa-icon-btn:active {
+    transform: scale(0.94);
+}
+
+.pwa-tooltip {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--ink-primary);
+    color: var(--bg-void);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    z-index: 120;
+}
+
+.pwa-btn-wrap:hover .pwa-tooltip:not(.tooltip-suppressed) {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pwa-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 250;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.pwa-modal-card {
+    width: 100%;
+    max-width: 380px;
+    border-radius: 24px;
+    background: #141018;
+    border: 1px solid var(--border-hairline);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), var(--shadow-gold);
+    padding: 24px;
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: heroFadeUp 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pwa-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pwa-modal-title {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 400;
+    margin: 0;
+}
+
+.pwa-modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.pwa-modal-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink-primary);
+}
+
+.pwa-modal-desc {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-secondary);
+    margin: 0;
+}
+
+.pwa-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.btn-pwa-danger {
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: rgba(244, 63, 94, 0.16);
+    color: #fb7185;
+    border: 1px solid rgba(244, 63, 94, 0.32);
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.btn-pwa-danger:hover {
+    background: rgba(244, 63, 94, 0.28);
 }
 
 .ll-pill-status {
@@ -1078,6 +1238,9 @@ input[type="range"].ll-slider::-moz-range-thumb {
 }
 
 @media (max-width: 720px) {
+    .app-shell {
+        padding-top: 112px;
+    }
     .ll-nav {
         padding: 12px 14px;
         flex-wrap: wrap;
