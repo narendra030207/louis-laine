@@ -5,9 +5,11 @@ mod views;
 
 use dioxus::prelude::*;
 
+use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
 use state::DesignState;
 use views::atelier::Atelier;
 use views::home::Home;
+use views::login::Login;
 use views::patterns::Patterns;
 use views::runway::Runway;
 
@@ -23,6 +25,8 @@ pub enum Route {
     Runway {},
     #[route("/patterns")]
     Patterns {},
+    #[route("/login")]
+    Login {},
 }
 
 const FAVICON: Asset = asset!("/assets/favicon.ico");
@@ -36,10 +40,44 @@ fn main() {
 #[component]
 fn App() -> Element {
     let design = use_signal(DesignState::default);
+    let auth_modal = use_signal(|| false);
+    let mut auth_user = use_signal(|| None::<AuthUser>);
     use_context_provider(|| design);
+    use_context_provider(|| AuthModalSignal(auth_modal));
+    use_context_provider(|| AuthUserSignal(auth_user));
 
-    // Dismiss the splash preloader and reveal #main smoothly (matches AirlogCloud & Home)
+    // Restore saved session & dismiss splash preloader smoothly (matches AirlogCloud & Home)
     use_effect(move || {
+        spawn(async move {
+            let js = r#"
+                try {
+                    const email = localStorage.getItem('luise_user_email') || '';
+                    const name = localStorage.getItem('luise_user_name') || '';
+                    const provider = localStorage.getItem('luise_user_provider') || 'email';
+                    if (email) {
+                        return email + '\n' + (name || email.split('@')[0]) + '\n' + provider;
+                    }
+                } catch(_) {}
+                return '';
+            "#;
+            if let Ok(val) = document::eval(js).await {
+                if let Some(s) = val.as_str() {
+                    if !s.is_empty() {
+                        let mut parts = s.splitn(3, '\n');
+                        let email = parts.next().unwrap_or("").to_string();
+                        let name = parts.next().unwrap_or("").to_string();
+                        let provider = parts.next().unwrap_or("email").to_string();
+                        if !email.is_empty() {
+                            auth_user.set(Some(AuthUser {
+                                name,
+                                email,
+                                provider,
+                            }));
+                        }
+                    }
+                }
+            }
+        });
         let _ = document::eval(
             r#"
             setTimeout(() => {
@@ -66,6 +104,9 @@ fn App() -> Element {
 #[component]
 fn Navbar() -> Element {
     let current_route = use_route::<Route>();
+    let mut auth_modal = use_context::<AuthModalSignal>();
+    let auth_user = use_context::<AuthUserSignal>();
+    let nav = use_navigator();
     let mut is_installed = use_signal(|| false);
     let mut is_offline = use_signal(|| false);
     let mut pwa_guide_modal = use_signal(|| None::<String>);
@@ -177,6 +218,26 @@ fn Navbar() -> Element {
             }
 
             div { class: "ll-nav-actions",
+                if let Some(user) = auth_user.0() {
+                    button {
+                        r#type: "button",
+                        class: "ll-user-pill",
+                        title: "Account",
+                        onclick: move |_| {
+                            nav.push(Route::Login {});
+                        },
+                        span { class: "ll-user-avatar", "{user.initials()}" }
+                        span { class: "ll-user-name", "{user.name}" }
+                    }
+                } else {
+                    button {
+                        r#type: "button",
+                        class: "ll-login-btn",
+                        onclick: move |_| auth_modal.0.set(true),
+                        "Login"
+                    }
+                }
+
                 // Exact AirlogCloud-style PWA Install / Uninstall Icon Button
                 div { class: "pwa-btn-wrap",
                     button {
@@ -405,6 +466,8 @@ fn Navbar() -> Element {
                 }
             }
         }
+
+        AuthPrompt {}
 
         Outlet::<Route> {}
     }

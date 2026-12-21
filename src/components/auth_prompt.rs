@@ -1,0 +1,475 @@
+use dioxus::prelude::*;
+
+/// Controls whether the AirlogCloud-style top-right / bottom-sheet auth popup is open.
+#[derive(Clone, Copy, PartialEq)]
+pub struct AuthModalSignal(pub Signal<bool>);
+
+/// Currently signed-in user session (persisted client-side in `localStorage`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuthUser {
+    pub name: String,
+    pub email: String,
+    pub provider: String,
+}
+
+impl AuthUser {
+    pub fn initials(&self) -> String {
+        let parts: Vec<&str> = self.name.split_whitespace().collect();
+        match parts.as_slice() {
+            [first, second, ..] => format!(
+                "{}{}",
+                first.chars().next().unwrap_or('L'),
+                second.chars().next().unwrap_or('L')
+            )
+            .to_uppercase(),
+            [only] => only.chars().take(2).collect::<String>().to_uppercase(),
+            [] => self
+                .email
+                .chars()
+                .take(2)
+                .collect::<String>()
+                .to_uppercase(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct AuthUserSignal(pub Signal<Option<AuthUser>>);
+
+fn persist_user_js(user: &AuthUser) -> String {
+    let name = user.name.replace('\'', "");
+    let email = user.email.replace('\'', "");
+    let provider = user.provider.replace('\'', "");
+    format!(
+        "try {{ localStorage.setItem('luise_user_name', '{name}'); localStorage.setItem('luise_user_email', '{email}'); localStorage.setItem('luise_user_provider', '{provider}'); }} catch(_) {{}}"
+    )
+}
+
+/// Shared Google + Email/Password form used by both the popup dialog and the `/login` page.
+#[component]
+pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
+    let mut is_loading_google = use_signal(|| false);
+    let mut is_loading_email = use_signal(|| false);
+    let mut is_signup = use_signal(|| false);
+    let mut show_password = use_signal(|| false);
+    let mut name_input = use_signal(String::new);
+    let mut email_input = use_signal(String::new);
+    let mut password_input = use_signal(String::new);
+    let mut error_msg = use_signal(|| None::<String>);
+    let mut info_msg = use_signal(|| None::<String>);
+
+    let start_google_login = move |_| {
+        is_loading_google.set(true);
+        error_msg.set(None);
+        info_msg.set(None);
+        spawn(async move {
+            let js = r#"
+                return (async () => {
+                    if (typeof window.triggerGoogleOAuth === 'function') {
+                        try {
+                            await window.triggerGoogleOAuth();
+                            return "oauth_started";
+                        } catch(e) {
+                            return "err:" + String(e);
+                        }
+                    }
+                    return "no_provider";
+                })();
+            "#;
+            if let Ok(res) = document::eval(js).await {
+                match res.as_str() {
+                    Some("oauth_started") => {
+                        info_msg.set(Some("Redirecting to Google Sign-In...".to_string()));
+                    }
+                    Some(s) if s.starts_with("err:") => {
+                        is_loading_google.set(false);
+                        error_msg.set(Some(s.trim_start_matches("err:").to_string()));
+                    }
+                    _ => {
+                        is_loading_google.set(false);
+                        info_msg.set(Some(
+                            "Google OAuth isn't configured yet — attach window.triggerGoogleOAuth() or sign in with email & password below.".to_string(),
+                        ));
+                    }
+                }
+            } else {
+                is_loading_google.set(false);
+                error_msg.set(Some("Unable to start Google Sign-In.".to_string()));
+            }
+        });
+    };
+
+    let submit_email_auth = move |e: FormEvent| {
+        e.prevent_default();
+        error_msg.set(None);
+        info_msg.set(None);
+
+        let email = email_input().trim().to_string();
+        let password = password_input();
+        let raw_name = name_input().trim().to_string();
+
+        if email.is_empty() || !email.contains('@') || !email.contains('.') {
+            error_msg.set(Some("Please enter a valid email address.".to_string()));
+            return;
+        }
+        if password.len() < 6 {
+            error_msg.set(Some("Password must be at least 6 characters.".to_string()));
+            return;
+        }
+        if is_signup() && raw_name.is_empty() {
+            error_msg.set(Some(
+                "Please enter your name to create an account.".to_string(),
+            ));
+            return;
+        }
+
+        is_loading_email.set(true);
+        let display_name = if !raw_name.is_empty() {
+            raw_name
+        } else {
+            email
+                .split('@')
+                .next()
+                .unwrap_or("Designer")
+                .replace(['.', '_', '-'], " ")
+        };
+
+        let user = AuthUser {
+            name: display_name,
+            email,
+            provider: "email".to_string(),
+        };
+        let js = persist_user_js(&user);
+        let _ = document::eval(&js);
+        is_loading_email.set(false);
+        on_success.call(user);
+    };
+
+    rsx! {
+        div {
+            h3 { class: "auth-title",
+                if is_signup() { "Create your Atelier ID" } else { "Sign in to LUISE LANNE" }
+            }
+            p { class: "auth-subtitle",
+                "Continue with Google or use your email and password to sync your designs and patterns."
+            }
+        }
+
+        if let Some(err) = error_msg() {
+            div { class: "auth-error",
+                svg {
+                    width: "16",
+                    height: "16",
+                    fill: "none",
+                    stroke: "currentColor",
+                    stroke_width: "2",
+                    view_box: "0 0 24 24",
+                    style: "flex-shrink: 0;",
+                    path {
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        d: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
+                    }
+                }
+                span { "{err}" }
+            }
+        }
+
+        if let Some(info) = info_msg() {
+            div { class: "auth-info",
+                span { "{info}" }
+            }
+        }
+
+        // Authentic FedCM-style Google Sign-In Button
+        button {
+            r#type: "button",
+            class: "btn-google",
+            disabled: is_loading_google() || is_loading_email(),
+            onclick: start_google_login,
+            if is_loading_google() {
+                div { class: "auth-spinner" }
+                span { "Connecting to Google..." }
+            } else {
+                // Official 4-color Google 'G' logo
+                svg {
+                    width: "18",
+                    height: "18",
+                    view_box: "0 0 24 24",
+                    style: "flex-shrink: 0;",
+                    path {
+                        d: "M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z",
+                        fill: "#4285F4",
+                    }
+                    path {
+                        d: "M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z",
+                        fill: "#34A853",
+                    }
+                    path {
+                        d: "M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z",
+                        fill: "#FBBC05",
+                    }
+                    path {
+                        d: "M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z",
+                        fill: "#EA4335",
+                    }
+                }
+                span { "Continue with Google" }
+            }
+        }
+
+        div { class: "auth-divider", "OR" }
+
+        // Sign In / Create Account toggle
+        div { class: "auth-mode-tabs",
+            button {
+                r#type: "button",
+                class: if !is_signup() { "auth-mode-tab active" } else { "auth-mode-tab" },
+                onclick: move |_| {
+                    is_signup.set(false);
+                    error_msg.set(None);
+                },
+                "Sign In"
+            }
+            button {
+                r#type: "button",
+                class: if is_signup() { "auth-mode-tab active" } else { "auth-mode-tab" },
+                onclick: move |_| {
+                    is_signup.set(true);
+                    error_msg.set(None);
+                },
+                "Create Account"
+            }
+        }
+
+        // Email & Password Form
+        form { onsubmit: submit_email_auth,
+            if is_signup() {
+                div { class: "auth-field",
+                    label { class: "auth-label", "Full Name" }
+                    input {
+                        class: "auth-input",
+                        r#type: "text",
+                        placeholder: "Luise Lanne",
+                        autocomplete: "name",
+                        value: "{name_input}",
+                        oninput: move |e| name_input.set(e.value()),
+                    }
+                }
+            }
+
+            div { class: "auth-field",
+                label { class: "auth-label", "Email" }
+                input {
+                    class: "auth-input",
+                    r#type: "email",
+                    placeholder: "atelier@luise-lanne.com",
+                    autocomplete: "email",
+                    value: "{email_input}",
+                    oninput: move |e| email_input.set(e.value()),
+                }
+            }
+
+            div { class: "auth-field",
+                label { class: "auth-label", "Password" }
+                div { class: "auth-input-wrap",
+                    input {
+                        class: "auth-input",
+                        style: "padding-right: 40px;",
+                        r#type: if show_password() { "text" } else { "password" },
+                        placeholder: "••••••••",
+                        autocomplete: if is_signup() { "new-password" } else { "current-password" },
+                        value: "{password_input}",
+                        oninput: move |e| password_input.set(e.value()),
+                    }
+                    button {
+                        r#type: "button",
+                        class: "auth-eye-btn",
+                        title: if show_password() { "Hide password" } else { "Show password" },
+                        onclick: move |_| show_password.set(!show_password()),
+                        svg {
+                            width: "17",
+                            height: "17",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "2",
+                            stroke_linecap: "round",
+                            stroke_linejoin: "round",
+                            view_box: "0 0 24 24",
+                            if show_password() {
+                                path { d: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" }
+                                line { x1: "1", y1: "1", x2: "23", y2: "23" }
+                            } else {
+                                path { d: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" }
+                                circle { cx: "12", cy: "12", r: "3" }
+                            }
+                        }
+                    }
+                }
+            }
+
+            button {
+                r#type: "submit",
+                class: "btn-gold",
+                style: "width: 100%; margin-top: 6px; padding: 12px 20px;",
+                disabled: is_loading_email() || is_loading_google(),
+                if is_loading_email() {
+                    "Signing in..."
+                } else if is_signup() {
+                    "Create Account"
+                } else {
+                    "Sign In with Email"
+                }
+            }
+        }
+
+        div { class: "auth-legal",
+            "By continuing, you agree to LUISE LANNE's Terms of Service and Privacy Policy."
+        }
+    }
+}
+
+/// AirlogCloud-style FedCM Popup Dialog:
+/// - Desktop: Floating card at top-right
+/// - Mobile: Swipeable bottom sheet docked at bottom
+/// - Closes on Escape key, backdrop click, X button, or swipe down
+#[component]
+pub fn AuthPrompt() -> Element {
+    let mut auth_modal = use_context::<AuthModalSignal>();
+    let mut auth_user = use_context::<AuthUserSignal>();
+    let mut touch_start_y = use_signal(|| None::<f64>);
+
+    // Close on Escape key (registered unconditionally before early return)
+    use_effect(move || {
+        let open_now = *auth_modal.0.read();
+        let js = if open_now {
+            r#"
+                if (window.__luiseAuthEscHandler) {
+                    window.removeEventListener('keydown', window.__luiseAuthEscHandler);
+                    window.__luiseAuthEscHandler = null;
+                }
+                if (window.__luiseAuthEscResolve) {
+                    window.__luiseAuthEscResolve(false);
+                    window.__luiseAuthEscResolve = null;
+                }
+                return new Promise((resolve) => {
+                    window.__luiseAuthEscResolve = resolve;
+                    window.__luiseAuthEscHandler = (e) => {
+                        if (e.key === 'Escape') {
+                            window.removeEventListener('keydown', window.__luiseAuthEscHandler);
+                            window.__luiseAuthEscHandler = null;
+                            window.__luiseAuthEscResolve = null;
+                            resolve(true);
+                        }
+                    };
+                    window.addEventListener('keydown', window.__luiseAuthEscHandler);
+                });
+            "#
+        } else {
+            r#"
+                if (window.__luiseAuthEscHandler) {
+                    window.removeEventListener('keydown', window.__luiseAuthEscHandler);
+                    window.__luiseAuthEscHandler = null;
+                }
+                if (window.__luiseAuthEscResolve) {
+                    window.__luiseAuthEscResolve(false);
+                    window.__luiseAuthEscResolve = null;
+                }
+                return false;
+            "#
+        };
+        spawn(async move {
+            if let Ok(res) = document::eval(js).await {
+                if res.as_bool() == Some(true) {
+                    auth_modal.0.set(false);
+                }
+            }
+        });
+    });
+
+    if !*auth_modal.0.read() {
+        return rsx! {};
+    }
+
+    let close_modal = move |_| {
+        auth_modal.0.set(false);
+    };
+
+    rsx! {
+        div {
+            class: "auth-backdrop",
+            onclick: close_modal,
+        }
+
+        div {
+            class: "auth-popup-anchor",
+            onclick: move |e| e.stop_propagation(),
+
+            div {
+                class: "auth-popup-card",
+                onclick: move |e| e.stop_propagation(),
+
+                // Mobile swipe-down handle
+                button {
+                    r#type: "button",
+                    class: "auth-sheet-handle",
+                    title: "Close sign-in prompt",
+                    onclick: close_modal,
+                    ontouchstart: move |e: TouchEvent| {
+                        if let Some(t) = e.touches().first() {
+                            touch_start_y.set(Some(t.client_coordinates().y));
+                        }
+                    },
+                    ontouchmove: move |e: TouchEvent| {
+                        if let Some(start_y) = touch_start_y() {
+                            if let Some(t) = e.touches().first() {
+                                if t.client_coordinates().y - start_y > 35.0 {
+                                    touch_start_y.set(None);
+                                    auth_modal.0.set(false);
+                                }
+                            }
+                        }
+                    },
+                    ontouchend: move |_| touch_start_y.set(None),
+                    div { class: "auth-sheet-bar" }
+                }
+
+                // Popup Header: Brand + Close 'X'
+                div { class: "auth-header",
+                    div { class: "auth-brand",
+                        div { class: "auth-brand-icon", "LL" }
+                        div { class: "auth-brand-meta",
+                            span { class: "auth-brand-title", "LUISE LANNE" }
+                            span { class: "auth-brand-domain", "Digital Couture Atelier" }
+                        }
+                    }
+
+                    button {
+                        r#type: "button",
+                        class: "pwa-modal-close",
+                        title: "Close sign-in prompt",
+                        onclick: close_modal,
+                        svg {
+                            width: "16",
+                            height: "16",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "2.5",
+                            stroke_linecap: "round",
+                            stroke_linejoin: "round",
+                            view_box: "0 0 24 24",
+                            path { d: "M18 6L6 18M6 6l12 12" }
+                        }
+                    }
+                }
+
+                AuthFormBody {
+                    on_success: move |user: AuthUser| {
+                        auth_user.0.set(Some(user));
+                        auth_modal.0.set(false);
+                    },
+                }
+            }
+        }
+    }
+}
