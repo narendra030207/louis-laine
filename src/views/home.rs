@@ -52,7 +52,7 @@ pub fn Home() -> Element {
                 }
 
                 p { class: "hero-subtitle",
-                    "LUISE LANNE fuses haute-couture simplicity with a 60fps Verlet cloth physics solver, procedural fabric shaders, volumetric runway spotlights, and lazy-loading collection previews—compiled entirely to WebAssembly in Rust."
+                    "LOUIS LAINE fuses haute-couture simplicity with a 60fps Verlet cloth physics solver, procedural fabric shaders, volumetric runway spotlights, and lazy-loading collection previews—compiled entirely to WebAssembly in Rust."
                 }
 
                 div { class: "hero-cta-row",

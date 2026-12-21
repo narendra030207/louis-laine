@@ -14,7 +14,7 @@ pub fn Patterns() -> Element {
 
     let on_export_svg = move |_| {
         let content = build_pattern_svg_string(&design());
-        let ok = download_text_file(&content, "luise-lanne-pattern.svg", "image/svg+xml");
+        let ok = download_text_file(&content, "louis-laine-pattern.svg", "image/svg+xml");
         status.set(Some(if ok {
             "Downloaded CAD SVG pattern".to_string()
         } else {
@@ -26,7 +26,7 @@ pub fn Patterns() -> Element {
         let s = design();
         let (b, w, h, _) = s.size.measurements();
         let json = format!(
-            "{{\n  \"house\": \"LUISE LANNE\",\n  \"title\": \"{}\",\n  \"code\": \"{}\",\n  \"silhouette\": \"{}\",\n  \"fabric\": \"{}\",\n  \"primaryHex\": \"{}\",\n  \"accentHex\": \"{}\",\n  \"size\": \"{}\",\n  \"measurementsCm\": {{ \"bust\": {}, \"waist\": {}, \"hip\": {} }},\n  \"pleatDepth\": {:.2},\n  \"skirtLengthRatio\": {:.2},\n  \"seamAllowance\": {}\n}}",
+            "{{\n  \"house\": \"LOUIS LAINE\",\n  \"title\": \"{}\",\n  \"code\": \"{}\",\n  \"silhouette\": \"{}\",\n  \"fabric\": \"{}\",\n  \"primaryHex\": \"{}\",\n  \"accentHex\": \"{}\",\n  \"size\": \"{}\",\n  \"measurementsCm\": {{ \"bust\": {}, \"waist\": {}, \"hip\": {} }},\n  \"pleatDepth\": {:.2},\n  \"skirtLengthRatio\": {:.2},\n  \"seamAllowance\": {}\n}}",
             s.title,
             s.silhouette.code(),
             s.silhouette.label(),
@@ -41,7 +41,7 @@ pub fn Patterns() -> Element {
             s.skirt_length,
             s.show_seam_allowance
         );
-        let ok = download_text_file(&json, "luise-lanne-techpack.json", "application/json");
+        let ok = download_text_file(&json, "louis-laine-techpack.json", "application/json");
         status.set(Some(if ok {
             "Downloaded JSON tech pack".to_string()
         } else {

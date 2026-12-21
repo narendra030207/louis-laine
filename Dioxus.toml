@@ -1,5 +1,5 @@
 [application]
-name = "luise-lanne"
+name = "louis-laine"
 asset_dir = "public"
 out_dir = "dist"
 
@@ -21,4 +21,4 @@ script = []
 script = []
 
 [bundle]
-identifier = "com.luise-lanne"
+identifier = "com.louis-laine"

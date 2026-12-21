@@ -51,9 +51,9 @@ fn App() -> Element {
         spawn(async move {
             let js = r#"
                 try {
-                    const email = localStorage.getItem('luise_user_email') || '';
-                    const name = localStorage.getItem('luise_user_name') || '';
-                    const provider = localStorage.getItem('luise_user_provider') || 'email';
+                    const email = localStorage.getItem('louis_user_email') || '';
+                    const name = localStorage.getItem('louis_user_name') || '';
+                    const provider = localStorage.getItem('louis_user_provider') || 'email';
                     if (email) {
                         return email + '\n' + (name || email.split('@')[0]) + '\n' + provider;
                     }
@@ -92,9 +92,10 @@ fn App() -> Element {
     });
 
     rsx! {
+        document::Title { "LOUIS LAINE" }
         document::Link { rel: "icon", href: FAVICON }
-        document::Link { rel: "stylesheet", href: MAIN_CSS }
-        document::Link { rel: "stylesheet", href: TAILWIND_CSS }
+        document::Stylesheet { rel: "stylesheet", href: MAIN_CSS }
+        document::Stylesheet { rel: "stylesheet", href: TAILWIND_CSS }
         div { class: "app-shell",
             Router::<Route> {}
         }
@@ -111,14 +112,14 @@ fn Navbar() -> Element {
     let mut is_offline = use_signal(|| false);
     let mut pwa_guide_modal = use_signal(|| None::<String>);
 
-    // Detect if LUISE LANNE PWA is installed & monitor live online/offline status (matches AirlogCloud)
+    // Detect if LOUIS LAINE PWA is installed & monitor live online/offline status (matches AirlogCloud)
     use_effect(move || {
         spawn(async move {
             let js = r#"
                 (async () => {
                     try {
-                        let installed = (typeof window.__luiseDetectInstalledPWA === 'function')
-                            ? await window.__luiseDetectInstalledPWA()
+                        let installed = (typeof window.__louisDetectInstalledPWA === 'function')
+                            ? await window.__louisDetectInstalledPWA()
                             : (typeof window.isPWAInstalled === 'function' ? window.isPWAInstalled() : false);
                         dioxus.send(installed ? "pwa:installed" : "pwa:not_installed");
                     } catch(_) {
@@ -155,28 +156,28 @@ fn Navbar() -> Element {
     use_effect(move || {
         let _ = document::eval(
             r#"
-            if (!window.__luiseInstallClickAttached) {
-                window.__luiseInstallClickAttached = true;
+            if (!window.__louisInstallClickAttached) {
+                window.__louisInstallClickAttached = true;
                 document.addEventListener('click', (e) => {
                     let targetEl = e.target instanceof Element ? e.target : null;
                     let btn = targetEl ? targetEl.closest('#pwa-install-btn') : null;
                     if (!btn) return;
                     try {
-                        const standalone = typeof window.__luiseIsStandaloneWindow === 'function'
-                            ? window.__luiseIsStandaloneWindow()
+                        const standalone = typeof window.__louisIsStandaloneWindow === 'function'
+                            ? window.__louisIsStandaloneWindow()
                             : false;
                         const markedInstalled = (() => {
-                            try { return localStorage.getItem('luise_pwa_installed') === 'true'; } catch(_) { return false; }
+                            try { return localStorage.getItem('louis_pwa_installed') === 'true'; } catch(_) { return false; }
                         })();
                         if (!standalone && !markedInstalled && window.deferredInstallPrompt) {
                             const promptEvt = window.deferredInstallPrompt;
-                            window.__luisePendingInstallPromise = (async () => {
+                            window.__louisPendingInstallPromise = (async () => {
                                 try {
                                     await promptEvt.prompt();
                                     let choice = await promptEvt.userChoice;
                                     if (choice && choice.outcome === 'accepted') {
                                         window.deferredInstallPrompt = null;
-                                        try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+                                        try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
                                         return "install_accepted";
                                     }
                                     return "install_dismissed";
@@ -205,7 +206,7 @@ fn Navbar() -> Element {
             Link { to: Route::Home {}, class: "ll-brand",
                 div { class: "ll-brand-mark", "LL" }
                 div { class: "ll-brand-text",
-                    span { class: "ll-brand-name", "LUISE LANNE" }
+                    span { class: "ll-brand-name", "LOUIS LAINE" }
                     span { class: "ll-brand-sub", "Paris • Digital Atelier" }
                 }
             }
@@ -271,13 +272,13 @@ fn Navbar() -> Element {
                                         const ua = navigator.userAgent || '';
                                         const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
                                         const isAndroid = /Android/i.test(ua);
-                                        const isStandalone = typeof window.__luiseIsStandaloneWindow === 'function'
-                                            ? window.__luiseIsStandaloneWindow()
+                                        const isStandalone = typeof window.__louisIsStandaloneWindow === 'function'
+                                            ? window.__louisIsStandaloneWindow()
                                             : false;
 
-                                        if (window.__luisePendingInstallPromise) {
-                                            const pending = window.__luisePendingInstallPromise;
-                                            window.__luisePendingInstallPromise = null;
+                                        if (window.__louisPendingInstallPromise) {
+                                            const pending = window.__louisPendingInstallPromise;
+                                            window.__louisPendingInstallPromise = null;
                                             const outcome = await pending;
                                             if (outcome === 'install_accepted' || outcome === 'install_dismissed') {
                                                 return outcome;
@@ -285,8 +286,8 @@ fn Navbar() -> Element {
                                             return isIOS ? "install_ios" : "install_browser";
                                         }
 
-                                        const installed = (typeof window.__luiseDetectInstalledPWA === 'function')
-                                            ? await window.__luiseDetectInstalledPWA()
+                                        const installed = (typeof window.__louisDetectInstalledPWA === 'function')
+                                            ? await window.__louisDetectInstalledPWA()
                                             : (typeof window.isPWAInstalled === 'function' ? window.isPWAInstalled() : false);
 
                                         if (installed) {
@@ -302,7 +303,7 @@ fn Navbar() -> Element {
                                                 let choice = await window.deferredInstallPrompt.userChoice;
                                                 if (choice && choice.outcome === 'accepted') {
                                                     window.deferredInstallPrompt = null;
-                                                    try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+                                                    try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
                                                     return "install_accepted";
                                                 }
                                                 return "install_dismissed";
@@ -376,28 +377,28 @@ fn Navbar() -> Element {
                 let is_uninstall = guide_mode.starts_with("uninstall_");
                 let (title, description) = match guide_mode.as_str() {
                     "install_ios" => (
-                        "Install LUISE LANNE",
+                        "Install LOUIS LAINE",
                         "Tap the Share button in Safari's toolbar, scroll down, and tap \"Add to Home Screen\"."
                     ),
                     "install_browser" => (
-                        "Install LUISE LANNE",
+                        "Install LOUIS LAINE",
                         "Open your browser menu (⋮) and choose \"Install app\" or \"Add to Home screen\"."
                     ),
                     "uninstall_ios" => (
-                        "Uninstall LUISE LANNE",
-                        "Touch and hold the LUISE LANNE icon on your Home Screen, then tap \"Remove App\" → \"Delete Bookmark\"."
+                        "Uninstall LOUIS LAINE",
+                        "Touch and hold the LOUIS LAINE icon on your Home Screen, then tap \"Remove App\" → \"Delete Bookmark\"."
                     ),
                     "uninstall_android" => (
-                        "Uninstall LUISE LANNE",
-                        "Touch and hold the LUISE LANNE app icon on your home screen or app drawer, then tap \"Uninstall\"."
+                        "Uninstall LOUIS LAINE",
+                        "Touch and hold the LOUIS LAINE app icon on your home screen or app drawer, then tap \"Uninstall\"."
                     ),
                     "uninstall_desktop_standalone" => (
-                        "Uninstall LUISE LANNE",
-                        "Click the app window menu (⋮) in the top-right corner and choose \"Uninstall LUISE LANNE\"."
+                        "Uninstall LOUIS LAINE",
+                        "Click the app window menu (⋮) in the top-right corner and choose \"Uninstall LOUIS LAINE\"."
                     ),
                     _ => (
-                        "Uninstall LUISE LANNE",
-                        "Open chrome://apps in your browser, right-click LUISE LANNE, and choose \"Remove from Chrome\"."
+                        "Uninstall LOUIS LAINE",
+                        "Open chrome://apps in your browser, right-click LOUIS LAINE, and choose \"Remove from Chrome\"."
                     ),
                 };
 
@@ -435,7 +436,7 @@ fn Navbar() -> Element {
                                             pwa_guide_modal.set(None);
                                             is_installed.set(false);
                                             let _ = document::eval(
-                                                "try { localStorage.removeItem('luise_pwa_installed'); } catch(_) {}"
+                                                "try { localStorage.removeItem('louis_pwa_installed'); } catch(_) {}"
                                             );
                                         },
                                         "Mark Uninstalled"

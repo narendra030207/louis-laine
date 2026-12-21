@@ -41,7 +41,7 @@ fn persist_user_js(user: &AuthUser) -> String {
     let email = user.email.replace('\'', "");
     let provider = user.provider.replace('\'', "");
     format!(
-        "try {{ localStorage.setItem('luise_user_name', '{name}'); localStorage.setItem('luise_user_email', '{email}'); localStorage.setItem('luise_user_provider', '{provider}'); }} catch(_) {{}}"
+        "try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); }} catch(_) {{}}"
     )
 }
 
@@ -148,7 +148,7 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
     rsx! {
         div {
             h3 { class: "auth-title",
-                if is_signup() { "Create your Atelier ID" } else { "Sign in to LUISE LANNE" }
+                if is_signup() { "Create your Atelier ID" } else { "Sign in to LOUIS LAINE" }
             }
             p { class: "auth-subtitle",
                 "Continue with Google or use your email and password to sync your designs and patterns."
@@ -250,7 +250,7 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
                     input {
                         class: "auth-input",
                         r#type: "text",
-                        placeholder: "Luise Lanne",
+                        placeholder: "Louis Laine",
                         autocomplete: "name",
                         value: "{name_input}",
                         oninput: move |e| name_input.set(e.value()),
@@ -263,7 +263,7 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
                 input {
                     class: "auth-input",
                     r#type: "email",
-                    placeholder: "atelier@luise-lanne.com",
+                    placeholder: "atelier@louis-laine.com",
                     autocomplete: "email",
                     value: "{email_input}",
                     oninput: move |e| email_input.set(e.value()),
@@ -324,7 +324,7 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
         }
 
         div { class: "auth-legal",
-            "By continuing, you agree to LUISE LANNE's Terms of Service and Privacy Policy."
+            "By continuing, you agree to LOUIS LAINE's Terms of Service and Privacy Policy."
         }
     }
 }
@@ -344,36 +344,36 @@ pub fn AuthPrompt() -> Element {
         let open_now = *auth_modal.0.read();
         let js = if open_now {
             r#"
-                if (window.__luiseAuthEscHandler) {
-                    window.removeEventListener('keydown', window.__luiseAuthEscHandler);
-                    window.__luiseAuthEscHandler = null;
+                if (window.__louisAuthEscHandler) {
+                    window.removeEventListener('keydown', window.__louisAuthEscHandler);
+                    window.__louisAuthEscHandler = null;
                 }
-                if (window.__luiseAuthEscResolve) {
-                    window.__luiseAuthEscResolve(false);
-                    window.__luiseAuthEscResolve = null;
+                if (window.__louisAuthEscResolve) {
+                    window.__louisAuthEscResolve(false);
+                    window.__louisAuthEscResolve = null;
                 }
                 return new Promise((resolve) => {
-                    window.__luiseAuthEscResolve = resolve;
-                    window.__luiseAuthEscHandler = (e) => {
+                    window.__louisAuthEscResolve = resolve;
+                    window.__louisAuthEscHandler = (e) => {
                         if (e.key === 'Escape') {
-                            window.removeEventListener('keydown', window.__luiseAuthEscHandler);
-                            window.__luiseAuthEscHandler = null;
-                            window.__luiseAuthEscResolve = null;
+                            window.removeEventListener('keydown', window.__louisAuthEscHandler);
+                            window.__louisAuthEscHandler = null;
+                            window.__louisAuthEscResolve = null;
                             resolve(true);
                         }
                     };
-                    window.addEventListener('keydown', window.__luiseAuthEscHandler);
+                    window.addEventListener('keydown', window.__louisAuthEscHandler);
                 });
             "#
         } else {
             r#"
-                if (window.__luiseAuthEscHandler) {
-                    window.removeEventListener('keydown', window.__luiseAuthEscHandler);
-                    window.__luiseAuthEscHandler = null;
+                if (window.__louisAuthEscHandler) {
+                    window.removeEventListener('keydown', window.__louisAuthEscHandler);
+                    window.__louisAuthEscHandler = null;
                 }
-                if (window.__luiseAuthEscResolve) {
-                    window.__luiseAuthEscResolve(false);
-                    window.__luiseAuthEscResolve = null;
+                if (window.__louisAuthEscResolve) {
+                    window.__louisAuthEscResolve(false);
+                    window.__louisAuthEscResolve = null;
                 }
                 return false;
             "#
@@ -439,7 +439,7 @@ pub fn AuthPrompt() -> Element {
                     div { class: "auth-brand",
                         div { class: "auth-brand-icon", "LL" }
                         div { class: "auth-brand-meta",
-                            span { class: "auth-brand-title", "LUISE LANNE" }
+                            span { class: "auth-brand-title", "LOUIS LAINE" }
                             span { class: "auth-brand-domain", "Digital Couture Atelier" }
                         }
                     }

@@ -29,7 +29,7 @@ pub fn build_pattern_svg_string(state: &DesignState) -> String {
   </defs>
 
   <!-- Title Block -->
-  <text x="28" y="34" fill="{accent}" font-family="Georgia, serif" font-size="18" letter-spacing="2">LUISE LANNE • PATTERN {code}</text>
+  <text x="28" y="34" fill="{accent}" font-family="Georgia, serif" font-size="18" letter-spacing="2">LOUIS LAINE • PATTERN {code}</text>
   <text x="28" y="54" fill="#b9ae9d" font-family="monospace" font-size="11">SIZE {size} | BUST {bust:.0}cm • WAIST {waist:.0}cm • HIP {hip:.0}cm | {fabric}</text>
 
   <!-- Piece 1: Front Bodice -->

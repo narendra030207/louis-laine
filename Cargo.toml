@@ -1,5 +1,5 @@
 [package]
-name = "luise-lanne"
+name = "louis-laine"
 version = "0.1.0"
 authors = ["narendra <207900392+narendra030207@users.noreply.github.com>"]
 edition = "2021"
@@ -38,3 +38,10 @@ default = ["web"]
 web = ["dioxus/web"]
 desktop = ["dioxus/desktop"]
 mobile = ["dioxus/mobile"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

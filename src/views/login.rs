@@ -16,7 +16,7 @@ pub fn Login() -> Element {
                     div { class: "auth-brand",
                         div { class: "auth-brand-icon", "LL" }
                         div { class: "auth-brand-meta",
-                            span { class: "auth-brand-title", "LUISE LANNE" }
+                            span { class: "auth-brand-title", "LOUIS LAINE" }
                             span { class: "auth-brand-domain", "Digital Couture Atelier" }
                         }
                     }
@@ -44,7 +44,7 @@ pub fn Login() -> Element {
                             onclick: move |_| {
                                 auth_user.0.set(None);
                                 let _ = document::eval(
-                                    "try { localStorage.removeItem('luise_user_name'); localStorage.removeItem('luise_user_email'); localStorage.removeItem('luise_user_provider'); } catch(_) {}"
+                                    "try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); } catch(_) {}"
                                 );
                             },
                             "Sign Out"

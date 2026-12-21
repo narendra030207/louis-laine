@@ -5,7 +5,7 @@ const OFFLINE_HTML=`<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAFA">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080709">
-  <title>Offline \u2014 LUISE LANNE</title>
+  <title>Offline \u2014 LOUIS LAINE</title>
   <style>
     :root {
       --bg: #080709;
@@ -130,7 +130,7 @@ const OFFLINE_HTML=`<!DOCTYPE html>
     <div class="floor-shadow"></div>
     <div class="pill"><span class="pill-dot"></span><span>Offline \u2022 Signal Lost</span></div>
     <h1>Atelier Unreachable</h1>
-    <p>You appear to be offline or cannot reach the LUISE LANNE server right now. Check your connection and try again.</p>
+    <p>You appear to be offline or cannot reach the LOUIS LAINE server right now. Check your connection and try again.</p>
     <button class="btn-retry" id="retryBtn" onclick="window.location.reload()">Retry Connection</button>
     <div class="hint" id="statusHint">Will reconnect automatically when your network returns.</div>
   </main>

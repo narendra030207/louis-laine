@@ -15,23 +15,23 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080709">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="LUISE LANNE">
+    <meta name="apple-mobile-web-app-title" content="LOUIS LAINE">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="LUISE LANNE">
+    <meta name="application-name" content="LOUIS LAINE">
 
-    <title>LUISE LANNE — Haute Couture Atelier</title>
+    <title>LOUIS LAINE — Haute Couture Atelier</title>
 
     <!-- Online-First PWA Lifecycle (matches AirlogCloud & Home) -->
     <script>
       (function() {
         window.deferredInstallPrompt = null;
 
-        window.__luiseIsLoopbackHost = function(hostname) {
+        window.__louisIsLoopbackHost = function(hostname) {
           var h = (hostname || window.location.hostname || '').toLowerCase();
           return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost');
         };
 
-        window.__luiseIsStandaloneWindow = function() {
+        window.__louisIsStandaloneWindow = function() {
           return window.matchMedia('(display-mode: standalone)').matches ||
                  window.matchMedia('(display-mode: minimal-ui)').matches ||
                  window.matchMedia('(display-mode: fullscreen)').matches ||
@@ -41,23 +41,23 @@
         };
 
         window.isPWAInstalled = function() {
-          if (window.__luiseIsStandaloneWindow()) {
-            try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+          if (window.__louisIsStandaloneWindow()) {
+            try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
             return true;
           }
           if (window.deferredInstallPrompt) {
             return false;
           }
           try {
-            return localStorage.getItem('luise_pwa_installed') === 'true';
+            return localStorage.getItem('louis_pwa_installed') === 'true';
           } catch(_) {
             return false;
           }
         };
 
-        window.__luiseDetectInstalledPWA = async function() {
-          if (window.__luiseIsStandaloneWindow()) {
-            try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+        window.__louisDetectInstalledPWA = async function() {
+          if (window.__louisIsStandaloneWindow()) {
+            try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
             return true;
           }
           if (window.deferredInstallPrompt) {
@@ -67,7 +67,7 @@
             if (typeof navigator.getInstalledRelatedApps === 'function') {
               var related = await navigator.getInstalledRelatedApps();
               if (Array.isArray(related) && related.length > 0) {
-                localStorage.setItem('luise_pwa_installed', 'true');
+                localStorage.setItem('louis_pwa_installed', 'true');
                 return true;
               }
             }
@@ -86,7 +86,7 @@
 
         // Register Service Worker for offline 3D fallback & server-unreachable handling
         if ('serviceWorker' in navigator) {
-          if (window.__luiseIsLoopbackHost()) {
+          if (window.__louisIsLoopbackHost()) {
             navigator.serviceWorker.getRegistrations().then(function(regs) {
               for (var i = 0; i < regs.length; i++) regs[i].unregister();
             });
@@ -109,7 +109,7 @@
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
           window.deferredInstallPrompt = e;
-          try { localStorage.removeItem('luise_pwa_installed'); } catch(_) {}
+          try { localStorage.removeItem('louis_pwa_installed'); } catch(_) {}
           window.__pwaIsInstalled = false;
           window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: false } }));
           window.dispatchEvent(new CustomEvent('pwa-installable'));
@@ -117,21 +117,21 @@
 
         window.addEventListener('appinstalled', function() {
           window.deferredInstallPrompt = null;
-          try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+          try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
           window.__pwaIsInstalled = true;
           window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: true } }));
           window.dispatchEvent(new CustomEvent('pwa-installed'));
         });
 
         // Helper callable from Dioxus UI button
-        window.promptLuiseInstall = async function() {
+        window.promptLouisInstall = async function() {
           if (window.deferredInstallPrompt) {
             try {
               window.deferredInstallPrompt.prompt();
               var choice = await window.deferredInstallPrompt.userChoice;
               if (choice && choice.outcome === 'accepted') {
                 window.deferredInstallPrompt = null;
-                try { localStorage.setItem('luise_pwa_installed', 'true'); } catch(_) {}
+                try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
                 window.__pwaIsInstalled = true;
                 window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: true } }));
                 return 'accepted';
@@ -173,7 +173,7 @@
         visibility: visible;
       }
 
-      /* Splash Preloader (AirlogCloud & Home architecture, Luise Lanne luxury palette) */
+      /* Splash Preloader (AirlogCloud & Home architecture, Louis Laine luxury palette) */
       #preloader {
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
@@ -242,13 +242,13 @@
   </head>
   <body>
     <!-- MODERN SPLASH PRELOADER -->
-    <div id="preloader" aria-label="Loading LUISE LANNE">
+    <div id="preloader" aria-label="Loading LOUIS LAINE">
       <svg class="preloader-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
         <circle cx="50" cy="50" r="44" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.72" />
         <circle cx="50" cy="50" r="37" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.32" stroke-dasharray="3 4" />
         <text x="50" y="59" text-anchor="middle" fill="currentColor" font-family="Georgia, Didot, serif" font-size="30" letter-spacing="2">LL</text>
       </svg>
-      <div class="preloader-wordmark">LUISE LANNE</div>
+      <div class="preloader-wordmark">LOUIS LAINE</div>
       <div class="md3-progress"></div>
     </div>
 

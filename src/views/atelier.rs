@@ -148,7 +148,7 @@ pub fn Atelier() -> Element {
                     button {
                         class: "btn-chip",
                         onclick: move |_| {
-                            let ok = export_canvas_png("atelier-main-canvas", "luise-lanne-couture.png");
+                            let ok = export_canvas_png("atelier-main-canvas", "louis-laine-couture.png");
                             show_toast(if ok { "Saved PNG snapshot" } else { "Export unavailable" });
                         },
                         "Export PNG"
