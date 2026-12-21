@@ -1,12 +1,17 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
+#[cfg(target_arch = "wasm32")]
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
+#[cfg(target_arch = "wasm32")]
 type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
 
+#[cfg(target_arch = "wasm32")]
 struct RibbonNode {
     phase: f64,
     amp: f64,
@@ -16,7 +21,8 @@ struct RibbonNode {
     width: f64,
 }
 
-/// Runs a lush, low-overhead ambient silk ribbon & golden ember animation on the Home hero canvas.
+/// Runs a lush, low-overhead ambient silk ribbon & golden ember animation on the Home hero canvas (Web only).
+#[cfg(target_arch = "wasm32")]
 pub fn start_hero_bg(canvas_id: String, stop_flag: Rc<RefCell<bool>>) {
     let Some(window) = web_sys::window() else {
         return;
@@ -141,3 +147,7 @@ pub fn start_hero_bg(canvas_id: String, stop_flag: Rc<RefCell<bool>>) {
         let _ = window.request_animation_frame(cb.as_ref().unchecked_ref());
     };
 }
+
+/// No-op on non-WASM targets (Android / iOS / Desktop) so `web_sys` never panics on launch.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn start_hero_bg(_canvas_id: String, _stop_flag: Rc<RefCell<bool>>) {}

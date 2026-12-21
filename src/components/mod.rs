@@ -1,6 +1,7 @@
 pub mod auth_prompt;
 pub mod cart_drawer;
 pub mod checkout;
+pub mod contacts;
 pub mod hero_bg;
 pub mod home;
 pub mod login;

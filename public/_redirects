@@ -1,8 +1,0 @@
-/shop /index.html 200
-/shop/* /index.html 200
-/product/* /index.html 200
-/wishlist /index.html 200
-/checkout /index.html 200
-/login /index.html 200
-/privacy-policy /index.html 200
-/terms-and-conditions /index.html 200

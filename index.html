@@ -300,6 +300,7 @@
           }
         }
 
+        var autoPrompted = false;
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
           window.deferredInstallPrompt = e;
@@ -307,6 +308,27 @@
           window.__pwaIsInstalled = false;
           window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: false } }));
           window.dispatchEvent(new CustomEvent('pwa-installable'));
+          // Only attempt once per session on the home page — never hijack navbar clicks or UI buttons.
+          try {
+            var alreadyTried = sessionStorage.getItem('louis_auto_install_tried') === '1';
+            if (!alreadyTried && !autoPrompted && !window.__louisIsStandaloneWindow() &&
+                (window.location.pathname === '/' || window.location.pathname === '')) {
+              autoPrompted = true;
+              sessionStorage.setItem('louis_auto_install_tried', '1');
+              e.prompt().then(function() {
+                return e.userChoice;
+              }).then(function(choice) {
+                if (choice && choice.outcome === 'accepted') {
+                  window.deferredInstallPrompt = null;
+                  try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
+                  window.__pwaIsInstalled = true;
+                  window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: { installed: true } }));
+                }
+              }).catch(function() {
+                // Browser requires a user gesture; stay quiet instead of interrupting clicks.
+              });
+            }
+          } catch(_) {}
         });
 
         window.addEventListener('appinstalled', function() {
@@ -477,7 +499,9 @@
       setTimeout(function() {
         if (!document.body.classList.contains('app-loaded')) {
           var main = document.getElementById('main');
-          if (main && main.children && main.children.length > 0) {
+          var links = Array.prototype.slice.call(document.querySelectorAll('link[rel="stylesheet"]'));
+          var allLoaded = links.length === 0 || links.every(function(l) { return Boolean(l.sheet); });
+          if (main && main.children && main.children.length > 0 && allLoaded) {
             document.body.classList.add('app-loaded');
             var loader = document.getElementById('preloader');
             if (loader) loader.remove();

@@ -1,7 +1,10 @@
+#[cfg(target_arch = "wasm32")]
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
 
 use crate::components::state::{add_to_cart, toggle_wishlist, Product, StoreState, SIZES};
@@ -18,8 +21,10 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
     let mut color_idx = use_signal(|| 0usize);
 
     let card_id = format!("prod-card-{}-{}", product.id, index);
+    #[cfg(target_arch = "wasm32")]
     let cid = card_id.clone();
 
+    #[cfg(target_arch = "wasm32")]
     use_effect(move || {
         let Some(window) = web_sys::window() else {
             revealed.set(true);
@@ -43,9 +48,16 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
                 if let Some(entry_val) = entries.iter().next() {
                     if let Ok(entry) = entry_val.dyn_into::<web_sys::IntersectionObserverEntry>() {
                         if entry.is_intersecting() {
-                            revealed.set(true);
+                            if let Ok(mut r) = revealed.try_write() {
+                                *r = true;
+                            } else {
+                                observer.disconnect();
+                                return;
+                            }
                             let load_cb = Closure::once(move || {
-                                loaded.set(true);
+                                if let Ok(mut l) = loaded.try_write() {
+                                    *l = true;
+                                }
                             });
                             if let Some(win) = web_sys::window() {
                                 let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(
@@ -73,6 +85,12 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
             revealed.set(true);
             loaded.set(true);
         }
+    });
+
+    #[cfg(not(target_arch = "wasm32"))]
+    use_effect(move || {
+        revealed.set(true);
+        loaded.set(true);
     });
 
     let active_color = product
@@ -181,8 +199,7 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
 
                 h3 { class: "prod-title", "{product.name}" }
                 p { class: "prod-subtitle", "{product.subtitle}" }
-                div { style: "display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; margin-bottom: 6px; letter-spacing: 0.05em;",
-                    span { style: "color: #5eead4; font-weight: 600;", "Free Delivery" }
+                div { style: "display: flex; align-items: center; justify-content: flex-end; font-size: 10.5px; margin-bottom: 6px; letter-spacing: 0.05em;",
                     span { style: "color: #fb7185; font-weight: 600;", "Only {product.stock} left" }
                 }
 

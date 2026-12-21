@@ -267,7 +267,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/tshirt-boxy.jpg",
         price: 12000,
         stock: 4,
-        rating: 4.5,
+        rating: 4.7,
         reviews: 412,
         badge: Some("Bestseller"),
         description: "Architectural drape meets haute everyday luxury. Cut from 280 GSM long-staple organic cotton with a reinforced rib collar, dropped shoulders, and double-needle artisan hems.",
@@ -286,7 +286,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/tshirt-supima.jpg",
         price: 10000,
         stock: 6,
-        rating: 4.8,
+        rating: 4.3,
         reviews: 289,
         badge: Some("Essential"),
         description: "An ultra-soft luxury wardrobe foundation crafted from lustrous Supima cotton jersey. Breathable, refined, and tailored for effortless solo wear or layering beneath wool outerwear.",
@@ -305,7 +305,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/halfshirt-linen.jpg",
         price: 16500,
         stock: 3,
-        rating: 4.5,
+        rating: 4.6,
         reviews: 198,
         badge: Some("New"),
         description: "Effortless Riviera tailoring in breathable washed Belgian linen. Features an open camp collar, tonal mother-of-pearl buttons, straight hem with side vents, and a relaxed short sleeve.",
@@ -324,7 +324,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/halfshirt-knit.jpg",
         price: 18000,
         stock: 5,
-        rating: 4.7,
+        rating: 4.2,
         reviews: 134,
         badge: None,
         description: "Elevated short-sleeve shirting knitted with a subtle open-weave texture. Designed to move seamlessly from sunlit afternoons to evening dinners with refined matte buttons and ribbed trims.",
@@ -343,7 +343,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/fullshirt-oxford.jpg",
         price: 21500,
         stock: 3,
-        rating: 4.5,
+        rating: 4.9,
         reviews: 356,
         badge: Some("Bestseller"),
         description: "A timeless full-sleeve dress shirt spun from dense two-ply Oxford cloth. Finished with a softly structured spread collar, curved mitered cuffs, locker loop, and clean single-needle tailoring.",
@@ -362,7 +362,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/fullshirt-poplin.jpg",
         price: 19500,
         stock: 7,
-        rating: 4.8,
+        rating: 4.4,
         reviews: 171,
         badge: Some("New"),
         description: "Wrinkle-resistant full-sleeve elegance with a velvety peach-brushed hand feel. Subtle mechanical stretch ensures unrestricted comfort from morning engagements to late-night galas.",
@@ -381,7 +381,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/jeans-selvedge.jpg",
         price: 28000,
         stock: 2,
-        rating: 4.5,
+        rating: 4.8,
         reviews: 512,
         badge: Some("Bestseller"),
         description: "Cut from authentic 13.5 oz shuttle-loomed Japanese denim with a clean antique-brass button fly, chain-stitched hems, and subtle thigh easing that tapers cleanly down to the ankle.",
@@ -400,7 +400,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/jeans-slim-black.jpg",
         price: 24000,
         stock: 5,
-        rating: 4.8,
+        rating: 4.1,
         reviews: 274,
         badge: Some("Essential"),
         description: "Tailored luxury denim engineered for all-day movement. Deep vat-dyed hue resists fading, paired with matte black hardware and classic five-pocket artisan construction.",
@@ -419,7 +419,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/trousers-pleated.jpg",
         price: 26500,
         stock: 4,
-        rating: 4.8,
+        rating: 4.6,
         reviews: 164,
         badge: Some("New"),
         description: "Fluid front double pleats create an elongated, effortless silhouette. Crafted in structured yet breathable Italian cotton twill with horn-effect buttons and deep slant pockets.",
@@ -438,7 +438,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/jacket-wool.jpg",
         price: 48000,
         stock: 2,
-        rating: 4.5,
+        rating: 4.9,
         reviews: 142,
         badge: Some("Limited"),
         description: "A signature haute outerwear piece in brushed Italian wool-blend melton. Detailed with a brushed champagne two-way zipper, pointed collar, welt pockets, and smooth satin lining.",
@@ -457,7 +457,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/polo-merino.jpg",
         price: 22000,
         stock: 6,
-        rating: 4.8,
+        rating: 4.3,
         reviews: 203,
         badge: Some("Essential"),
         description: "Featherlight extra-fine merino wool spun to a silky matte finish. Features an open Johnny collar, clean tubular cuffs, and natural temperature regulation year-round.",
@@ -476,7 +476,7 @@ pub const CATALOG: [Product; 12] = [
         image: "/products/hoodie-heavy.jpg",
         price: 29500,
         stock: 3,
-        rating: 4.5,
+        rating: 4.7,
         reviews: 328,
         badge: Some("Bestseller"),
         description: "Plush 460 GSM loopback French terry with a double-lined structured hood, no-drawstring minimalist neckline, concealed kangaroo pocket, and wide ribbed cuffs.",
@@ -726,6 +726,15 @@ impl LiveRates {
             "AED" => self.aed,
             "JPY" => self.jpy,
             _ => self.usd,
+        }
+    }
+
+    /// Returns how many units of `currency_code` equal 1 US Dollar (`USD`).
+    pub fn per_usd(&self, currency_code: &str) -> f64 {
+        if self.usd > 0.0 {
+            self.rate_for(currency_code) / self.usd
+        } else {
+            1.0
         }
     }
 }

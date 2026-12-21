@@ -12,6 +12,24 @@ enum SortMode {
     TopRated,
 }
 
+impl SortMode {
+    const ALL: [SortMode; 4] = [
+        SortMode::Featured,
+        SortMode::PriceLow,
+        SortMode::PriceHigh,
+        SortMode::TopRated,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Featured => "Featured",
+            Self::PriceLow => "Price: Low to High",
+            Self::PriceHigh => "Price: High to Low",
+            Self::TopRated => "Top Rated",
+        }
+    }
+}
+
 #[component]
 pub fn Shop() -> Element {
     rsx! {
@@ -38,6 +56,7 @@ fn ShopContent(initial_slug: String) -> Element {
     let mut active_cat = use_signal(|| parse_cat(&initial_slug));
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
+    let mut sort_open = use_signal(|| false);
 
     use_effect(move || {
         active_cat.set(parse_cat(&initial_slug));
@@ -54,7 +73,11 @@ fn ShopContent(initial_slug: String) -> Element {
                 || p.name.to_lowercase().contains(&q)
                 || p.subtitle.to_lowercase().contains(&q)
                 || p.category.label().to_lowercase().contains(&q)
+                || p.category.short_label().to_lowercase().contains(&q)
                 || p.fabric.to_lowercase().contains(&q)
+                || p.sku.to_lowercase().contains(&q)
+                || p.description.to_lowercase().contains(&q)
+                || p.colors.iter().any(|c| c.name.to_lowercase().contains(&q))
         })
         .copied()
         .collect();
@@ -69,7 +92,9 @@ fn ShopContent(initial_slug: String) -> Element {
     }
 
     rsx! {
-        main { class: "shop-page",
+        main {
+            class: "shop-page",
+            onclick: move |_| sort_open.set(false),
             header { class: "shop-header",
                 div {
                     div { class: "section-eyebrow", "LOUIS LAINE • Ready-to-Wear" }
@@ -77,42 +102,126 @@ fn ShopContent(initial_slug: String) -> Element {
                 }
 
                 div { class: "shop-controls",
-                    div { class: "shop-search-wrap",
-                        svg {
-                            width: "16",
-                            height: "16",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "2",
-                            class: "shop-search-icon",
-                            circle { cx: "11", cy: "11", r: "8" }
-                            line { x1: "21", y1: "21", x2: "16.65", y2: "16.65" }
+                    form {
+                        class: "shop-search-wrap",
+                        onsubmit: move |e: FormEvent| {
+                            e.prevent_default();
+                            let trimmed = search_query().trim().to_string();
+                            search_query.set(trimmed);
+                            // Focus input when clicking the icon on an empty query
+                            if search_query().trim().is_empty() {
+                                let _ = document::eval(
+                                    "const el = document.getElementById('shop-search-input'); if (el) el.focus();"
+                                );
+                            }
+                        },
+                        button {
+                            r#type: "submit",
+                            class: "shop-search-btn",
+                            title: "Search",
+                            aria_label: "Search",
+                            svg {
+                                width: "16",
+                                height: "16",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "2",
+                                circle { cx: "11", cy: "11", r: "8" }
+                                line { x1: "21", y1: "21", x2: "16.65", y2: "16.65" }
+                            }
                         }
                         input {
+                            id: "shop-search-input",
                             class: "auth-input shop-search-input",
                             r#type: "text",
                             placeholder: "Search t-shirts, shirts, jeans...",
                             value: "{search_query}",
                             oninput: move |e| search_query.set(e.value()),
                         }
+                        if !search_query().is_empty() {
+                            button {
+                                r#type: "button",
+                                class: "shop-search-clear",
+                                title: "Clear search",
+                                aria_label: "Clear search",
+                                onclick: move |_| {
+                                    search_query.set(String::new());
+                                    let _ = document::eval(
+                                        "const el = document.getElementById('shop-search-input'); if (el) el.focus();"
+                                    );
+                                },
+                                "×"
+                            }
+                        }
                     }
 
-                    select {
-                        class: "shop-sort",
-                        onchange: move |e| {
-                            let mode = match e.value().as_str() {
-                                "low" => SortMode::PriceLow,
-                                "high" => SortMode::PriceHigh,
-                                "rating" => SortMode::TopRated,
-                                _ => SortMode::Featured,
-                            };
-                            sort_mode.set(mode);
-                        },
-                        option { value: "featured", "Sort: Featured" }
-                        option { value: "low", "Price: Low to High" }
-                        option { value: "high", "Price: High to Low" }
-                        option { value: "rating", "Top Rated" }
+                    div {
+                        class: "md3-select-field",
+                        style: "margin-top: 0; min-width: 210px;",
+                        onclick: move |e| e.stop_propagation(),
+
+                        span {
+                            class: if sort_open() { "md3-outlined-label focused" } else { "md3-outlined-label" },
+                            "Sort by"
+                        }
+
+                        button {
+                            r#type: "button",
+                            class: if sort_open() { "md3-outlined-select md3-menu-trigger open" } else { "md3-outlined-select md3-menu-trigger" },
+                            style: "height: 44px; font-size: 13.5px;",
+                            aria_haspopup: "listbox",
+                            aria_expanded: if sort_open() { "true" } else { "false" },
+                            onclick: move |_| sort_open.set(!sort_open()),
+                            span { class: "md3-menu-trigger-text", "{sort_mode().label()}" }
+                            svg {
+                                class: if sort_open() { "md3-select-arrow open" } else { "md3-select-arrow" },
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "currentColor",
+                                path { d: "M7 10l5 5 5-5z" }
+                            }
+                        }
+
+                        if sort_open() {
+                            div {
+                                class: "md3-menu-surface",
+                                role: "listbox",
+                                aria_label: "Sort by",
+                                for mode in SortMode::ALL {
+                                    {
+                                        let is_selected = sort_mode() == mode;
+                                        rsx! {
+                                            button {
+                                                r#type: "button",
+                                                role: "option",
+                                                aria_selected: if is_selected { "true" } else { "false" },
+                                                class: if is_selected { "md3-menu-item selected" } else { "md3-menu-item" },
+                                                onclick: move |_| {
+                                                    sort_mode.set(mode);
+                                                    sort_open.set(false);
+                                                },
+                                                span { "{mode.label()}" }
+                                                if is_selected {
+                                                    svg {
+                                                        width: "18",
+                                                        height: "18",
+                                                        view_box: "0 0 24 24",
+                                                        fill: "none",
+                                                        stroke: "currentColor",
+                                                        stroke_width: "2.4",
+                                                        stroke_linecap: "round",
+                                                        stroke_linejoin: "round",
+                                                        path { d: "M20 6L9 17l-5-5" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -159,6 +268,7 @@ fn ShopContent(initial_slug: String) -> Element {
         footer { class: "ll-footer",
             span { "© 2027 LOUIS LAINE — Ready-to-Wear E-Commerce" }
             div { class: "ll-footer-links",
+                Link { to: Route::Contact {}, class: "ll-footer-link", "Contact" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }
                 Link { to: Route::Login {}, class: "ll-footer-link", "Account" }

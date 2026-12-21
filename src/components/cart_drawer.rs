@@ -57,17 +57,6 @@ pub fn CartDrawer() -> Element {
                 }
             }
 
-            if !s.cart.is_empty() {
-                div { class: "cart-ship-bar",
-                    div { class: "cart-ship-text",
-                        "Complimentary Free Delivery unlocked on all items"
-                    }
-                    div { class: "cart-ship-track",
-                        div { class: "cart-ship-fill", style: "width: 100%;" }
-                    }
-                }
-            }
-
             // Items list
             div { class: "cart-items",
                 if s.cart.is_empty() {

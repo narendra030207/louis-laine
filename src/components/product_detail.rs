@@ -84,7 +84,7 @@ pub fn ProductDetail(id: usize) -> Element {
 
                     div { class: "pdp-price-row",
                         span { class: "pdp-price", "{price_str}" }
-                        span { class: "pdp-tax-note", "{currency_code} • Free Delivery on all orders" }
+                        span { class: "pdp-tax-note", "{currency_code}" }
                     }
                     div { style: "display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: #fb7185; margin-top: -6px;",
                         span { class: "pill-dot", style: "width: 7px; height: 7px; border-radius: 50%; background: #fb7185; display: inline-block;" }

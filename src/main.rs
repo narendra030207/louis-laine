@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
 use components::cart_drawer::CartDrawer;
 use components::checkout::Checkout;
+use components::contacts::Contact;
 use components::home::Home;
 use components::login::Login;
 use components::privacy_policy::PrivacyPolicy;
@@ -37,6 +38,8 @@ pub enum Route {
     PrivacyPolicy {},
     #[route("/terms-and-conditions")]
     Terms {},
+    #[route("/contacts")]
+    Contact {},
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -105,15 +108,46 @@ fn App() -> Element {
         });
     });
 
-    // Restore saved country & state currency preference from localStorage
+    // Restore saved country & state preference from localStorage, or auto-detect via IP (India on localhost)
     use_effect(move || {
         spawn(async move {
             let js = r#"
                 try {
-                    const code = localStorage.getItem('louis_country') || '';
-                    const st = localStorage.getItem('louis_state') || '';
-                    if (code) return code + '\n' + st;
+                    const savedCode = localStorage.getItem('louis_country') || '';
+                    const savedSt = localStorage.getItem('louis_state') || '';
+                    if (savedCode) return savedCode + '\n' + savedSt;
                 } catch(_) {}
+
+                try {
+                    const h = (window.location.hostname || '').toLowerCase();
+                    const isLocal = (typeof window.__louisIsLoopbackHost === 'function')
+                        ? window.__louisIsLoopbackHost(h)
+                        : (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost'));
+                    if (isLocal) return 'IN\nMaharashtra';
+                } catch(_) {}
+
+                try {
+                    const cachedIp = sessionStorage.getItem('louis_ip_country') || '';
+                    if (/^[A-Z]{2}$/.test(cachedIp)) return cachedIp + '\n';
+                } catch(_) {}
+
+                const fetchCode = async (url) => {
+                    try {
+                        const res = await fetch(url, { cache: 'no-store' });
+                        if (!res.ok) return '';
+                        const txt = (await res.text()).trim().toUpperCase();
+                        return /^[A-Z]{2}$/.test(txt) ? txt : '';
+                    } catch(_) {
+                        return '';
+                    }
+                };
+
+                let code = await fetchCode('https://ipapi.co/country/');
+                if (!code) code = await fetchCode('https://get.geojs.io/v1/ip/country.txt');
+                if (code) {
+                    try { sessionStorage.setItem('louis_ip_country', code); } catch(_) {}
+                    return code + '\n';
+                }
                 return '';
             "#;
             if let Ok(val) = document::eval(js).await {
@@ -184,13 +218,49 @@ fn App() -> Element {
         });
         let _ = document::eval(
             r#"
-            setTimeout(() => {
-                document.body.classList.add('app-loaded');
-                setTimeout(() => {
-                    const loader = document.getElementById('preloader');
-                    if (loader) loader.remove();
-                }, 480);
-            }, 420);
+            (function waitForStylesAndReveal() {
+                if (window.__louisRevealStarted) return;
+                window.__louisRevealStarted = true;
+                const minDelay = new Promise((r) => setTimeout(r, 320));
+                const stylesReady = new Promise((resolve) => {
+                    const check = () => {
+                        const links = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+                        if (links.length === 0) {
+                            resolve();
+                            return;
+                        }
+                        const pending = links.filter((l) => !l.sheet);
+                        if (pending.length === 0) {
+                            resolve();
+                            return;
+                        }
+                        let remaining = pending.length;
+                        const done = () => {
+                            remaining -= 1;
+                            if (remaining <= 0) resolve();
+                        };
+                        pending.forEach((l) => {
+                            l.addEventListener('load', done, { once: true });
+                            l.addEventListener('error', done, { once: true });
+                        });
+                    };
+                    // Wait one frame for Dioxus to inject <link> tags into <head>
+                    requestAnimationFrame(() => requestAnimationFrame(check));
+                    // Hard safety cap so preloader can never hang forever
+                    setTimeout(resolve, 3500);
+                });
+                Promise.all([minDelay, stylesReady]).then(() => {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            document.body.classList.add('app-loaded');
+                            setTimeout(() => {
+                                const loader = document.getElementById('preloader');
+                                if (loader) loader.remove();
+                            }, 480);
+                        });
+                    });
+                });
+            })();
             "#,
         );
     });
@@ -213,33 +283,17 @@ fn Navbar() -> Element {
     let mut auth_modal = use_context::<AuthModalSignal>();
     let auth_user = use_context::<AuthUserSignal>();
     let nav = use_navigator();
-    let mut is_installed = use_signal(|| false);
     let mut is_offline = use_signal(|| false);
-    let mut pwa_guide_modal = use_signal(|| None::<String>);
 
-    // Detect if LOUIS LAINE PWA is installed & monitor live online/offline status
+    // Monitor live online/offline status
     use_effect(move || {
         spawn(async move {
             let js = r#"
                 (async () => {
-                    try {
-                        let installed = (typeof window.__louisDetectInstalledPWA === 'function')
-                            ? await window.__louisDetectInstalledPWA()
-                            : (typeof window.isPWAInstalled === 'function' ? window.isPWAInstalled() : false);
-                        dioxus.send(installed ? "pwa:installed" : "pwa:not_installed");
-                    } catch(_) {
-                        dioxus.send("pwa:not_installed");
-                    }
                     const sendNet = () => {
                         dioxus.send(navigator.onLine ? "net:online" : "net:offline");
                     };
                     sendNet();
-
-                    window.addEventListener('pwa-install-state-changed', (e) => {
-                        dioxus.send(Boolean(e && e.detail && e.detail.installed) ? "pwa:installed" : "pwa:not_installed");
-                    });
-                    window.addEventListener('appinstalled', () => dioxus.send("pwa:installed"));
-                    window.addEventListener('beforeinstallprompt', () => dioxus.send("pwa:not_installed"));
                     window.addEventListener('online', sendNet);
                     window.addEventListener('offline', sendNet);
                 })();
@@ -247,55 +301,12 @@ fn Navbar() -> Element {
             let mut eval = document::eval(js);
             while let Ok(msg) = eval.recv::<String>().await {
                 match msg.as_str() {
-                    "pwa:installed" => is_installed.set(true),
-                    "pwa:not_installed" => is_installed.set(false),
                     "net:offline" => is_offline.set(true),
                     "net:online" => is_offline.set(false),
                     _ => {}
                 }
             }
         });
-    });
-
-    // Trigger deferredInstallPrompt synchronously inside native DOM gesture
-    use_effect(move || {
-        let _ = document::eval(
-            r#"
-            if (!window.__louisInstallClickAttached) {
-                window.__louisInstallClickAttached = true;
-                document.addEventListener('click', (e) => {
-                    let targetEl = e.target instanceof Element ? e.target : null;
-                    let btn = targetEl ? targetEl.closest('#pwa-install-btn') : null;
-                    if (!btn) return;
-                    try {
-                        const standalone = typeof window.__louisIsStandaloneWindow === 'function'
-                            ? window.__louisIsStandaloneWindow()
-                            : false;
-                        const markedInstalled = (() => {
-                            try { return localStorage.getItem('louis_pwa_installed') === 'true'; } catch(_) { return false; }
-                        })();
-                        if (!standalone && !markedInstalled && window.deferredInstallPrompt) {
-                            const promptEvt = window.deferredInstallPrompt;
-                            window.__louisPendingInstallPromise = (async () => {
-                                try {
-                                    await promptEvt.prompt();
-                                    let choice = await promptEvt.userChoice;
-                                    if (choice && choice.outcome === 'accepted') {
-                                        window.deferredInstallPrompt = null;
-                                        try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
-                                        return "install_accepted";
-                                    }
-                                    return "install_dismissed";
-                                } catch(_) {
-                                    return "install_fallback";
-                                }
-                            })();
-                        }
-                    } catch(_) {}
-                }, true);
-            }
-            "#,
-        );
     });
 
     let is_home = current_route == Route::Home {};
@@ -364,14 +375,14 @@ fn Navbar() -> Element {
             }
 
             div { class: "ll-nav-actions",
-                // Country / Currency Selector Pill
+                // Country Selector Pill
                 button {
                     r#type: "button",
                     class: "btn-chip",
-                    title: "Change Country, State & Currency",
+                    title: "Select Country",
                     style: "font-family: var(--font-mono); font-size: 11px; padding: 7px 11px; white-space: nowrap;",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
-                    "{store().country_code} • {store().country().currency_code}"
+                    "{store().country_code}"
                 }
 
                 // Shopping Bag Icon Button with Live Count Badge
@@ -429,217 +440,6 @@ fn Navbar() -> Element {
                     }
                 }
 
-                // Exact AirlogCloud-style PWA Install / Uninstall Icon Button
-                div { class: "pwa-btn-wrap",
-                    button {
-                        r#type: "button",
-                        id: "pwa-install-btn",
-                        class: if is_installed() { "pwa-icon-btn installed" } else { "pwa-icon-btn" },
-                        title: if is_installed() { "Uninstall App" } else { "Install App" },
-                        aria_label: if is_installed() { "Uninstall App" } else { "Install App" },
-                        onclick: move |_| {
-                            spawn(async move {
-                                let js = r#"
-                                    return (async () => {
-                                        if (document.activeElement && document.activeElement.blur) {
-                                            document.activeElement.blur();
-                                        }
-                                        let tip = document.getElementById('install-app-tooltip');
-                                        if (tip) {
-                                            tip.classList.add('tooltip-suppressed');
-                                            let parent = tip.parentElement;
-                                            if (parent) {
-                                                let reset = () => {
-                                                    tip.classList.remove('tooltip-suppressed');
-                                                    parent.removeEventListener('mouseleave', reset);
-                                                    parent.removeEventListener('pointerleave', reset);
-                                                };
-                                                parent.addEventListener('mouseleave', reset, { once: true });
-                                                parent.addEventListener('pointerleave', reset, { once: true });
-                                            }
-                                        }
-
-                                        const ua = navigator.userAgent || '';
-                                        const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
-                                        const isAndroid = /Android/i.test(ua);
-                                        const isStandalone = typeof window.__louisIsStandaloneWindow === 'function'
-                                            ? window.__louisIsStandaloneWindow()
-                                            : false;
-
-                                        if (window.__louisPendingInstallPromise) {
-                                            const pending = window.__louisPendingInstallPromise;
-                                            window.__louisPendingInstallPromise = null;
-                                            const outcome = await pending;
-                                            if (outcome === 'install_accepted' || outcome === 'install_dismissed') {
-                                                return outcome;
-                                            }
-                                            return isIOS ? "install_ios" : "install_browser";
-                                        }
-
-                                        const installed = (typeof window.__louisDetectInstalledPWA === 'function')
-                                            ? await window.__louisDetectInstalledPWA()
-                                            : (typeof window.isPWAInstalled === 'function' ? window.isPWAInstalled() : false);
-
-                                        if (installed) {
-                                            if (isIOS) return "uninstall_ios";
-                                            if (isAndroid) return "uninstall_android";
-                                            if (isStandalone) return "uninstall_desktop_standalone";
-                                            return "uninstall_desktop_browser";
-                                        }
-
-                                        if (window.deferredInstallPrompt) {
-                                            try {
-                                                await window.deferredInstallPrompt.prompt();
-                                                let choice = await window.deferredInstallPrompt.userChoice;
-                                                if (choice && choice.outcome === 'accepted') {
-                                                    window.deferredInstallPrompt = null;
-                                                    try { localStorage.setItem('louis_pwa_installed', 'true'); } catch(_) {}
-                                                    return "install_accepted";
-                                                }
-                                                return "install_dismissed";
-                                            } catch(e) {}
-                                        }
-
-                                        if (isIOS) return "install_ios";
-                                        return "install_browser";
-                                    })();
-                                "#;
-                                if let Ok(res) = document::eval(js).await {
-                                    match res.as_str() {
-                                        Some("install_accepted") => {
-                                            is_installed.set(true);
-                                        }
-                                        Some("install_dismissed") => {}
-                                        Some(mode) if mode.starts_with("install_") || mode.starts_with("uninstall_") => {
-                                            pwa_guide_modal.set(Some(mode.to_string()));
-                                        }
-                                        _ => {}
-                                    }
-                                }
-                            });
-                        },
-                        if is_installed() {
-                            svg {
-                                width: "18",
-                                height: "18",
-                                fill: "none",
-                                stroke: "currentColor",
-                                stroke_width: "2",
-                                stroke_linecap: "round",
-                                stroke_linejoin: "round",
-                                view_box: "0 0 24 24",
-                                path { d: "M3 6h18" }
-                                path { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }
-                                path { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }
-                                line { x1: "10", y1: "11", x2: "10", y2: "17" }
-                                line { x1: "14", y1: "11", x2: "14", y2: "17" }
-                            }
-                        } else {
-                            svg {
-                                width: "18",
-                                height: "18",
-                                fill: "currentColor",
-                                view_box: "0 0 20 20",
-                                path {
-                                    d: "M7 16.25V15H3.5c-0.41 0-0.77-0.15-1.06-0.44A1.45 1.45 0 0 1 2 13.5V4.5c0-0.41 0.15-0.77 0.44-1.06A1.44 1.44 0 0 1 3.5 3h6.75c0.21 0 0.39 0.07 0.54 0.22c0.14 0.14 0.22 0.32 0.22 0.53c0 0.21-0.07 0.39-0.21 0.54a0.73 0.73 0 0 1-0.53 0.22H3.5v9h13v-1.75c0-0.21 0.07-0.39 0.22-0.53a0.71 0.71 0 0 1 0.53-0.21c0.21 0 0.39 0.07 0.54 0.22a0.73 0.73 0 0 1 0.22 0.54v1.75c0 0.41-0.15 0.77-0.44 1.06A1.44 1.44 0 0 1 16.5 15H13v1.25c0 0.21-0.07 0.39-0.21 0.54a0.72 0.72 0 0 1-0.53 0.22H7.75c-0.21 0-0.39-0.07-0.53-0.21A0.73 0.73 0 0 1 7 16.25Zm6.75-8.1V3.74c0-0.2 0.07-0.38 0.22-0.52A0.72 0.72 0 0 1 14.5 3c0.21 0 0.39 0.07 0.54 0.22a0.73 0.73 0 0 1 0.22 0.54v4.36l1.17-1.17a0.73 0.73 0 0 1 1.06 0a0.73 0.73 0 0 1 0.23 0.53a0.73 0.73 0 0 1-0.23 0.53L15 10.48a0.7 0.7 0 0 1-0.52 0.23a0.72 0.72 0 0 1-0.53-0.23L11.52 8.04a0.71 0.71 0 0 1-0.22-0.53a0.77 0.77 0 0 1 0.24-0.53a0.73 0.73 0 0 1 1.06 0Z",
-                                }
-                            }
-                        }
-                    }
-
-                    div {
-                        id: "install-app-tooltip",
-                        class: "pwa-tooltip",
-                        if is_installed() {
-                            "Uninstall App"
-                        } else {
-                            "Install App"
-                        }
-                    }
-                }
-            }
-        }
-
-        if let Some(guide_mode) = pwa_guide_modal() {
-            {
-                let is_uninstall = guide_mode.starts_with("uninstall_");
-                let (title, description) = match guide_mode.as_str() {
-                    "install_ios" => (
-                        "Install LOUIS LAINE",
-                        "Tap the Share button in Safari's toolbar, scroll down, and tap \"Add to Home Screen\"."
-                    ),
-                    "install_browser" => (
-                        "Install LOUIS LAINE",
-                        "Open your browser menu (⋮) and choose \"Install app\" or \"Add to Home screen\"."
-                    ),
-                    "uninstall_ios" => (
-                        "Uninstall LOUIS LAINE",
-                        "Touch and hold the LOUIS LAINE icon on your Home Screen, then tap \"Remove App\" → \"Delete Bookmark\"."
-                    ),
-                    "uninstall_android" => (
-                        "Uninstall LOUIS LAINE",
-                        "Touch and hold the LOUIS LAINE app icon on your home screen or app drawer, then tap \"Uninstall\"."
-                    ),
-                    "uninstall_desktop_standalone" => (
-                        "Uninstall LOUIS LAINE",
-                        "Click the app window menu (⋮) in the top-right corner and choose \"Uninstall LOUIS LAINE\"."
-                    ),
-                    _ => (
-                        "Uninstall LOUIS LAINE",
-                        "Open chrome://apps in your browser, right-click LOUIS LAINE, and choose \"Remove from Chrome\"."
-                    ),
-                };
-
-                rsx! {
-                    div {
-                        class: "pwa-modal-backdrop",
-                        onclick: move |_| pwa_guide_modal.set(None),
-                        div {
-                            class: "pwa-modal-card",
-                            onclick: move |e| e.stop_propagation(),
-                            div { class: "pwa-modal-head",
-                                h3 { class: "pwa-modal-title", "{title}" }
-                                button {
-                                    class: "pwa-modal-close",
-                                    onclick: move |_| pwa_guide_modal.set(None),
-                                    svg {
-                                        width: "16",
-                                        height: "16",
-                                        fill: "none",
-                                        stroke: "currentColor",
-                                        stroke_width: "2.5",
-                                        stroke_linecap: "round",
-                                        stroke_linejoin: "round",
-                                        view_box: "0 0 24 24",
-                                        path { d: "M18 6L6 18M6 6l12 12" }
-                                    }
-                                }
-                            }
-                            p { class: "pwa-modal-desc", "{description}" }
-                            div { class: "pwa-modal-actions",
-                                if is_uninstall {
-                                    button {
-                                        class: "btn-pwa-danger",
-                                        onclick: move |_| {
-                                            pwa_guide_modal.set(None);
-                                            is_installed.set(false);
-                                            let _ = document::eval(
-                                                "try { localStorage.removeItem('louis_pwa_installed'); } catch(_) {}"
-                                            );
-                                        },
-                                        "Mark Uninstalled"
-                                    }
-                                }
-                                button {
-                                    class: "btn-gold",
-                                    style: "padding: 9px 20px;",
-                                    onclick: move |_| pwa_guide_modal.set(None),
-                                    "Close"
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 

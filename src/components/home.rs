@@ -78,8 +78,8 @@ pub fn Home() -> Element {
 
                 div { class: "hero-metrics",
                     div {
-                        div { class: "hero-metric-val", "Free" }
-                        div { class: "hero-metric-lbl", "Delivery on All Items" }
+                        div { class: "hero-metric-val", "Limited" }
+                        div { class: "hero-metric-lbl", "Small-Batch Drops" }
                     }
                     div {
                         div { class: "hero-metric-val", "30-Day" }
@@ -214,9 +214,9 @@ pub fn Home() -> Element {
             div { class: "promo-banner",
                 div {
                     div { class: "section-eyebrow", "The Atelier Promise" }
-                    h2 { class: "promo-title", "Complimentary Free Delivery Worldwide" }
+                    h2 { class: "promo-title", "Limited Small-Batch Craftsmanship" }
                     p { class: "promo-desc",
-                        "Every LOUIS LAINE garment ships with complimentary insured delivery and limited small-batch numbering."
+                        "Every LOUIS LAINE garment is tailored in numbered small batches from heritage mills for enduring luxury."
                     }
                 }
                 Link { to: Route::Shop {}, class: "btn-gold", "Shop Now" }
@@ -248,6 +248,7 @@ pub fn Home() -> Element {
             div { class: "ll-footer-links",
                 Link { to: Route::Shop {}, class: "ll-footer-link", "Shop" }
                 Link { to: Route::Wishlist {}, class: "ll-footer-link", "Wishlist" }
+                Link { to: Route::Contact {}, class: "ll-footer-link", "Contact" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }
                 Link { to: Route::Login {}, class: "ll-footer-link", "Account" }
