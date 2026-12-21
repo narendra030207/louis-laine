@@ -99,7 +99,6 @@ pub fn start_hero_bg(canvas_id: String, stop_flag: Rc<RefCell<bool>>) {
         let now = win.performance().map(|p| p.now()).unwrap_or(start_ms);
         let t = (now - start_ms) * 0.001;
 
-        // Flowing translucent golden silk thread waves
         for rib in &ribbons {
             ctx.begin_path();
             let steps = 48;
@@ -121,7 +120,6 @@ pub fn start_hero_bg(canvas_id: String, stop_flag: Rc<RefCell<bool>>) {
             ctx.stroke();
         }
 
-        // Drifting bokeh orbs
         for i in 0..18 {
             let fi = i as f64;
             let px = ((fi * 0.193 + t * 0.012 * (1.0 + (fi % 3.0) * 0.3)).fract()) * w;

@@ -1,17 +1,14 @@
 use dioxus::prelude::*;
 
-use crate::components::garment_art::GarmentArt;
-use crate::state::{find_product, StoreState};
+use crate::components::state::{find_product, StoreState};
 use crate::Route;
 
-/// Slide-over shopping bag drawer with free-shipping bar, quantity steppers,
-/// promo code (`LOUIS10`), and direct checkout flow.
+/// Slide-over shopping bag drawer with complimentary free delivery bar,
+/// quantity steppers, and direct checkout flow.
 #[component]
 pub fn CartDrawer() -> Element {
     let mut store = use_context::<Signal<StoreState>>();
     let nav = use_navigator();
-    let mut promo_input = use_signal(String::new);
-    let mut promo_error = use_signal(|| None::<String>);
 
     let s = store();
     if !s.cart_open {
@@ -19,43 +16,14 @@ pub fn CartDrawer() -> Element {
     }
 
     let subtotal = s.subtotal();
-    let discount = s.discount();
-    let shipping = s.shipping(false);
-    let shipping_label = if shipping == 0 {
-        "Free".to_string()
-    } else {
-        s.format_price(shipping)
-    };
+    let shipping_label = "Free";
     let total = s.total(false);
-    let free_ship_target = 120u32;
-    let remaining = free_ship_target.saturating_sub(subtotal.saturating_sub(discount));
     let subtotal_str = s.format_price(subtotal);
-    let discount_str = s.format_price(discount);
     let total_str = s.format_price(total);
-    let remaining_str = s.format_price(remaining);
     let currency_code = s.country().currency_code;
-    let progress_pct = ((subtotal.saturating_sub(discount) as f64 / free_ship_target as f64)
-        * 100.0)
-        .clamp(0.0, 100.0);
 
     let close_drawer = move |_| {
         store.with_mut(|st| st.cart_open = false);
-    };
-
-    let apply_promo = move |e: FormEvent| {
-        e.prevent_default();
-        let code = promo_input().trim().to_uppercase();
-        if code == "LOUIS10" {
-            store.with_mut(|st| {
-                st.promo_applied = true;
-                st.toast = Some("Promo LOUIS10 applied (10% off)".to_string());
-            });
-            promo_error.set(None);
-        } else if code.is_empty() {
-            promo_error.set(Some("Enter code LOUIS10 for 10% off.".to_string()));
-        } else {
-            promo_error.set(Some("Invalid code. Try LOUIS10.".to_string()));
-        }
     };
 
     rsx! {
@@ -89,18 +57,13 @@ pub fn CartDrawer() -> Element {
                 }
             }
 
-            // Free shipping progress meter
             if !s.cart.is_empty() {
                 div { class: "cart-ship-bar",
                     div { class: "cart-ship-text",
-                        if remaining == 0 {
-                            "You've unlocked Free Express Shipping"
-                        } else {
-                            "Add {remaining_str} more for Free Shipping"
-                        }
+                        "Complimentary Free Delivery unlocked on all items"
                     }
                     div { class: "cart-ship-track",
-                        div { class: "cart-ship-fill", style: "width: {progress_pct:.1}%;" }
+                        div { class: "cart-ship-fill", style: "width: 100%;" }
                     }
                 }
             }
@@ -139,12 +102,10 @@ pub fn CartDrawer() -> Element {
                             div { class: "cart-item",
                                 key: "{item.product_id}-{item.size}-{item.color_name}",
                                 div { class: "cart-item-thumb",
-                                    GarmentArt {
-                                        kind: prod.kind,
-                                        primary_hex: item.color_hex.clone(),
-                                        accent_hex: "#d4af6a".to_string(),
-                                        size: "68px".to_string(),
-                                        uid: format!("cart-{idx}-{}", prod.id),
+                                    img {
+                                        src: "{prod.image}",
+                                        alt: "{prod.name}",
+                                        class: "cart-photo",
                                     }
                                 }
 
@@ -211,29 +172,9 @@ pub fn CartDrawer() -> Element {
             // Summary & Checkout footer
             if !s.cart.is_empty() {
                 div { class: "cart-footer",
-                    form { class: "cart-promo-row", onsubmit: apply_promo,
-                        input {
-                            class: "auth-input",
-                            r#type: "text",
-                            placeholder: "Promo code (try LOUIS10)",
-                            value: "{promo_input}",
-                            oninput: move |e| promo_input.set(e.value()),
-                        }
-                        button { r#type: "submit", class: "btn-ghost", style: "padding: 10px 16px;", "Apply" }
-                    }
-                    if let Some(err) = promo_error() {
-                        div { style: "font-size: 11px; color: #fda4af; margin-top: -6px;", "{err}" }
-                    }
-
                     div { class: "cart-sum-row",
                         span { "Subtotal" }
                         span { "{subtotal_str}" }
-                    }
-                    if discount > 0 {
-                        div { class: "cart-sum-row discount",
-                            span { "Promo (LOUIS10)" }
-                            span { "−{discount_str}" }
-                        }
                     }
                     div { class: "cart-sum-row",
                         span { "Shipping" }

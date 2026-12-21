@@ -65,7 +65,8 @@ impl Category {
     }
 }
 
-/// Visual silhouette archetype rendered by the studio-lit garment illustration engine.
+/// Visual silhouette archetype for each garment category.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GarmentKind {
     TShirt,
@@ -92,9 +93,11 @@ pub struct Product {
     pub name: &'static str,
     pub subtitle: &'static str,
     pub category: Category,
+    #[allow(dead_code)]
     pub kind: GarmentKind,
+    pub image: &'static str,
     pub price: u32,
-    pub original_price: Option<u32>,
+    pub stock: u32,
     pub rating: f32,
     pub reviews: u32,
     pub badge: Option<&'static str>,
@@ -257,16 +260,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 1,
         sku: "LL-TS-01",
-        name: "Heavyweight Boxy T-Shirt",
-        subtitle: "280 GSM Combed Cotton",
+        name: "LOUIS LAINE Heavyweight Boxy T-Shirt",
+        subtitle: "280 GSM Combed Cotton • Couture Edition",
         category: Category::TShirts,
         kind: GarmentKind::TShirt,
-        price: 48,
-        original_price: Some(62),
-        rating: 4.9,
+        image: "/products/tshirt-boxy.jpg",
+        price: 12000,
+        stock: 4,
+        rating: 4.5,
         reviews: 412,
         badge: Some("Bestseller"),
-        description: "Architectural drape meets everyday comfort. Cut from 280 GSM long-staple combed cotton with a reinforced rib collar, dropped shoulders, and double-needle hems that hold their crisp shape wash after wash.",
+        description: "Architectural drape meets haute everyday luxury. Cut from 280 GSM long-staple organic cotton with a reinforced rib collar, dropped shoulders, and double-needle artisan hems.",
         fabric: "100% Organic Long-Staple Cotton • 280 GSM",
         fit: "Relaxed Boxy Fit • True to size",
         care: "Machine wash cold inside-out • Lay flat to dry",
@@ -275,16 +279,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 2,
         sku: "LL-TS-02",
-        name: "Supima Essential Crew Tee",
-        subtitle: "Silky Interlock Knit",
+        name: "LOUIS LAINE Supima Essential Crew Tee",
+        subtitle: "Silky Interlock Knit • Private Reserve",
         category: Category::TShirts,
         kind: GarmentKind::TShirt,
-        price: 38,
-        original_price: None,
+        image: "/products/tshirt-supima.jpg",
+        price: 10000,
+        stock: 6,
         rating: 4.8,
         reviews: 289,
         badge: Some("Essential"),
-        description: "An ultra-soft wardrobe foundation crafted from lustrous Supima cotton jersey. Breathable, lightweight, and tailored for effortless solo wear or clean layering beneath jackets and overshirts.",
+        description: "An ultra-soft luxury wardrobe foundation crafted from lustrous Supima cotton jersey. Breathable, refined, and tailored for effortless solo wear or layering beneath wool outerwear.",
         fabric: "100% Supima Cotton • 195 GSM",
         fit: "Tailored Classic Fit",
         care: "Machine wash cold • Tumble dry low",
@@ -293,16 +298,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 3,
         sku: "LL-HS-01",
-        name: "Cuban Collar Linen Half-Shirt",
-        subtitle: "European Flax Linen",
+        name: "LOUIS LAINE Cuban Collar Linen Half-Shirt",
+        subtitle: "European Flax Linen • Riviera Capsule",
         category: Category::HalfShirts,
         kind: GarmentKind::HalfShirt,
-        price: 78,
-        original_price: Some(96),
-        rating: 4.9,
+        image: "/products/halfshirt-linen.jpg",
+        price: 16500,
+        stock: 3,
+        rating: 4.5,
         reviews: 198,
         badge: Some("New"),
-        description: "Effortless Riviera tailoring in breathable washed European linen. Features an open camp collar, tonal mother-of-pearl buttons, straight hem with side vents, and a relaxed short sleeve.",
+        description: "Effortless Riviera tailoring in breathable washed Belgian linen. Features an open camp collar, tonal mother-of-pearl buttons, straight hem with side vents, and a relaxed short sleeve.",
         fabric: "100% Belgian Flax Linen • 165 GSM",
         fit: "Relaxed Resort Fit",
         care: "Cold gentle wash • Steam for crisp finish",
@@ -311,12 +317,13 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 4,
         sku: "LL-HS-02",
-        name: "Textured Knit Half-Sleeve Shirt",
-        subtitle: "Mercerized Cotton Jacquard",
+        name: "LOUIS LAINE Textured Knit Half-Sleeve Shirt",
+        subtitle: "Mercerized Cotton Jacquard • Atelier Knit",
         category: Category::HalfShirts,
         kind: GarmentKind::HalfShirt,
-        price: 84,
-        original_price: None,
+        image: "/products/halfshirt-knit.jpg",
+        price: 18000,
+        stock: 5,
         rating: 4.7,
         reviews: 134,
         badge: None,
@@ -329,13 +336,14 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 5,
         sku: "LL-FS-01",
-        name: "Oxford Tailored Full-Sleeve Shirt",
-        subtitle: "Crisp Two-Ply Cotton",
+        name: "LOUIS LAINE Oxford Tailored Full-Sleeve Shirt",
+        subtitle: "Crisp Two-Ply Cotton • Maison Signature",
         category: Category::FullShirts,
         kind: GarmentKind::FullShirt,
-        price: 92,
-        original_price: Some(115),
-        rating: 4.9,
+        image: "/products/fullshirt-oxford.jpg",
+        price: 21500,
+        stock: 3,
+        rating: 4.5,
         reviews: 356,
         badge: Some("Bestseller"),
         description: "A timeless full-sleeve dress shirt spun from dense two-ply Oxford cloth. Finished with a softly structured spread collar, curved mitered cuffs, locker loop, and clean single-needle tailoring.",
@@ -347,16 +355,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 6,
         sku: "LL-FS-02",
-        name: "Brushed Poplin Full-Sleeve Shirt",
-        subtitle: "Easy-Care Stretch Twill",
+        name: "LOUIS LAINE Brushed Poplin Full-Sleeve Shirt",
+        subtitle: "Egyptian Stretch Twill • Executive Edit",
         category: Category::FullShirts,
         kind: GarmentKind::FullShirt,
-        price: 88,
-        original_price: None,
+        image: "/products/fullshirt-poplin.jpg",
+        price: 19500,
+        stock: 7,
         rating: 4.8,
         reviews: 171,
         badge: Some("New"),
-        description: "Wrinkle-resistant full-sleeve elegance with a velvety peach-brushed hand feel. Subtle mechanical stretch ensures unrestricted comfort from morning commutes to late-night events.",
+        description: "Wrinkle-resistant full-sleeve elegance with a velvety peach-brushed hand feel. Subtle mechanical stretch ensures unrestricted comfort from morning engagements to late-night galas.",
         fabric: "97% Egyptian Cotton, 3% Elastane",
         fit: "Sharp Modern Fit",
         care: "Machine wash cold • Hang dry",
@@ -365,16 +374,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 7,
         sku: "LL-JN-01",
-        name: "Selvedge Tapered Jeans",
-        subtitle: "13.5 oz Japanese Denim",
+        name: "LOUIS LAINE Selvedge Tapered Jeans",
+        subtitle: "13.5 oz Japanese Denim • Heritage Loom",
         category: Category::Jeans,
         kind: GarmentKind::Jeans,
-        price: 128,
-        original_price: Some(158),
-        rating: 4.9,
+        image: "/products/jeans-selvedge.jpg",
+        price: 28000,
+        stock: 2,
+        rating: 4.5,
         reviews: 512,
         badge: Some("Bestseller"),
-        description: "Cut from authentic 13.5 oz shuttle-loomed denim with a clean antique-brass button fly, chain-stitched hems, and subtle thigh easing that tapers cleanly down to the ankle.",
+        description: "Cut from authentic 13.5 oz shuttle-loomed Japanese denim with a clean antique-brass button fly, chain-stitched hems, and subtle thigh easing that tapers cleanly down to the ankle.",
         fabric: "100% Cotton Japanese Selvedge • 13.5 oz",
         fit: "Mid-Rise Relaxed Taper",
         care: "Wash sparingly inside-out in cold water",
@@ -383,16 +393,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 8,
         sku: "LL-JN-02",
-        name: "Midnight Slim Stretch Jeans",
-        subtitle: "12 oz Comfort Denim",
+        name: "LOUIS LAINE Midnight Slim Stretch Jeans",
+        subtitle: "12 oz Comfort Denim • Noir Reserve",
         category: Category::Jeans,
         kind: GarmentKind::Jeans,
-        price: 108,
-        original_price: None,
+        image: "/products/jeans-slim-black.jpg",
+        price: 24000,
+        stock: 5,
         rating: 4.8,
         reviews: 274,
         badge: Some("Essential"),
-        description: "Tailored denim engineered for all-day movement. Deep vat-dyed hue resists fading, paired with matte black hardware and five-pocket classic construction.",
+        description: "Tailored luxury denim engineered for all-day movement. Deep vat-dyed hue resists fading, paired with matte black hardware and classic five-pocket artisan construction.",
         fabric: "98% Organic Cotton, 2% Elastane • 12 oz",
         fit: "Mid-Rise Slim Fit",
         care: "Machine wash cold • Do not bleach",
@@ -401,16 +412,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 9,
         sku: "LL-TR-01",
-        name: "Pleated Wide-Leg Trousers",
-        subtitle: "Brushed Cotton Gabardine",
+        name: "LOUIS LAINE Pleated Wide-Leg Trousers",
+        subtitle: "Brushed Cotton Gabardine • Tailored Line",
         category: Category::Trousers,
         kind: GarmentKind::Trousers,
-        price: 118,
-        original_price: None,
+        image: "/products/trousers-pleated.jpg",
+        price: 26500,
+        stock: 4,
         rating: 4.8,
         reviews: 164,
         badge: Some("New"),
-        description: "Fluid front double pleats create an elongated, effortless silhouette. Crafted in structured yet breathable cotton twill with horn-effect buttons and deep slant pockets.",
+        description: "Fluid front double pleats create an elongated, effortless silhouette. Crafted in structured yet breathable Italian cotton twill with horn-effect buttons and deep slant pockets.",
         fabric: "98% Compact Cotton Twill, 2% Elastane",
         fit: "High-Rise Relaxed Wide Fit",
         care: "Machine wash cold • Press on low heat",
@@ -419,16 +431,17 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 10,
         sku: "LL-JK-01",
-        name: "Atelier Cropped Wool Jacket",
-        subtitle: "Minimalist Zip Blouson",
+        name: "LOUIS LAINE Atelier Cropped Wool Jacket",
+        subtitle: "Italian Wool Melton • Limited Edition",
         category: Category::Jackets,
         kind: GarmentKind::Jacket,
-        price: 189,
-        original_price: Some(235),
-        rating: 4.9,
+        image: "/products/jacket-wool.jpg",
+        price: 48000,
+        stock: 2,
+        rating: 4.5,
         reviews: 142,
         badge: Some("Limited"),
-        description: "A refined everyday outerwear piece in brushed Italian wool-blend melton. Detailed with a brushed champagne two-way zipper, pointed collar, welt pockets, and smooth satin lining.",
+        description: "A signature haute outerwear piece in brushed Italian wool-blend melton. Detailed with a brushed champagne two-way zipper, pointed collar, welt pockets, and smooth satin lining.",
         fabric: "70% Virgin Wool, 30% Recycled Polyamide",
         fit: "Boxy Cropped Fit",
         care: "Dry clean only",
@@ -437,12 +450,13 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 11,
         sku: "LL-KN-01",
-        name: "Merino Knit Polo Shirt",
-        subtitle: "Extra-Fine 16-Gauge Wool",
+        name: "LOUIS LAINE Merino Knit Polo Shirt",
+        subtitle: "Extra-Fine 16-Gauge Wool • Heritage Knit",
         category: Category::Knitwear,
         kind: GarmentKind::Polo,
-        price: 96,
-        original_price: None,
+        image: "/products/polo-merino.jpg",
+        price: 22000,
+        stock: 6,
         rating: 4.8,
         reviews: 203,
         badge: Some("Essential"),
@@ -455,13 +469,14 @@ pub const CATALOG: [Product; 12] = [
     Product {
         id: 12,
         sku: "LL-KN-02",
-        name: "Loopback Heavyweight Hoodie",
-        subtitle: "460 GSM French Terry",
+        name: "LOUIS LAINE Loopback Heavyweight Hoodie",
+        subtitle: "460 GSM French Terry • Signature Fleece",
         category: Category::Knitwear,
         kind: GarmentKind::Hoodie,
-        price: 112,
-        original_price: Some(138),
-        rating: 4.9,
+        image: "/products/hoodie-heavy.jpg",
+        price: 29500,
+        stock: 3,
+        rating: 4.5,
         reviews: 328,
         badge: Some("Bestseller"),
         description: "Plush 460 GSM loopback French terry with a double-lined structured hood, no-drawstring minimalist neckline, concealed kangaroo pocket, and wide ribbed cuffs.",
@@ -491,6 +506,7 @@ pub struct CountryInfo {
     pub name: &'static str,
     pub currency_code: &'static str,
     pub currency_symbol: &'static str,
+    #[allow(dead_code)]
     pub rate_from_usd: f64,
     pub states: &'static [&'static str],
 }
@@ -520,7 +536,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "India",
         currency_code: "INR",
         currency_symbol: "₹",
-        rate_from_usd: 84.0,
+        rate_from_usd: 1.0,
         states: &[
             "Andhra Pradesh",
             "Arunachal Pradesh",
@@ -558,7 +574,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "United Kingdom",
         currency_code: "GBP",
         currency_symbol: "£",
-        rate_from_usd: 0.79,
+        rate_from_usd: 1.0,
         states: &["England", "Scotland", "Wales", "Northern Ireland"],
     },
     CountryInfo {
@@ -566,7 +582,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "France",
         currency_code: "EUR",
         currency_symbol: "€",
-        rate_from_usd: 0.92,
+        rate_from_usd: 1.0,
         states: &[
             "Île-de-France",
             "Provence-Alpes-Côte d'Azur",
@@ -582,7 +598,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "Germany",
         currency_code: "EUR",
         currency_symbol: "€",
-        rate_from_usd: 0.92,
+        rate_from_usd: 1.0,
         states: &[
             "Berlin",
             "Bavaria",
@@ -598,7 +614,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "Canada",
         currency_code: "CAD",
         currency_symbol: "CA$",
-        rate_from_usd: 1.36,
+        rate_from_usd: 1.0,
         states: &[
             "Ontario",
             "Quebec",
@@ -613,7 +629,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "Australia",
         currency_code: "AUD",
         currency_symbol: "A$",
-        rate_from_usd: 1.53,
+        rate_from_usd: 1.0,
         states: &[
             "New South Wales",
             "Victoria",
@@ -628,7 +644,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "United Arab Emirates",
         currency_code: "AED",
         currency_symbol: "AED ",
-        rate_from_usd: 3.67,
+        rate_from_usd: 1.0,
         states: &[
             "Dubai",
             "Abu Dhabi",
@@ -643,7 +659,7 @@ pub const COUNTRIES: [CountryInfo; 9] = [
         name: "Japan",
         currency_code: "JPY",
         currency_symbol: "¥",
-        rate_from_usd: 154.0,
+        rate_from_usd: 1.0,
         states: &[
             "Tokyo", "Osaka", "Kyoto", "Kanagawa", "Aichi", "Hokkaido", "Fukuoka",
         ],
@@ -670,31 +686,75 @@ fn format_with_commas(n: u64) -> String {
     out
 }
 
+/// Live exchange rates anchored to 1 Indian Rupee (`INR`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LiveRates {
+    pub usd: f64,
+    pub gbp: f64,
+    pub eur: f64,
+    pub cad: f64,
+    pub aud: f64,
+    pub aed: f64,
+    pub jpy: f64,
+    pub is_live: bool,
+}
+
+impl Default for LiveRates {
+    fn default() -> Self {
+        Self {
+            usd: 0.0119,
+            gbp: 0.0094,
+            eur: 0.0110,
+            cad: 0.0162,
+            aud: 0.0182,
+            aed: 0.0437,
+            jpy: 1.83,
+            is_live: false,
+        }
+    }
+}
+
+impl LiveRates {
+    pub fn rate_for(&self, currency_code: &str) -> f64 {
+        match currency_code {
+            "INR" => 1.0,
+            "USD" => self.usd,
+            "GBP" => self.gbp,
+            "EUR" => self.eur,
+            "CAD" => self.cad,
+            "AUD" => self.aud,
+            "AED" => self.aed,
+            "JPY" => self.jpy,
+            _ => self.usd,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoreState {
     pub cart: Vec<CartItem>,
     pub wishlist: Vec<usize>,
     pub cart_open: bool,
-    pub promo_applied: bool,
     pub toast: Option<String>,
     pub last_order_id: Option<String>,
     pub country_code: String,
     pub state_name: String,
     pub region_modal_open: bool,
+    pub rates: LiveRates,
 }
 
 impl Default for StoreState {
     fn default() -> Self {
         Self {
             cart: Vec::new(),
-            wishlist: vec![1, 7],
+            wishlist: Vec::new(),
             cart_open: false,
-            promo_applied: false,
             toast: None,
             last_order_id: None,
-            country_code: "US".to_string(),
-            state_name: "New York".to_string(),
+            country_code: "IN".to_string(),
+            state_name: "Maharashtra".to_string(),
             region_modal_open: false,
+            rates: LiveRates::default(),
         }
     }
 }
@@ -704,9 +764,11 @@ impl StoreState {
         find_country(&self.country_code)
     }
 
-    pub fn format_price(&self, usd_amount: u32) -> String {
+    /// Converts a base INR price dynamically into the selected country's live currency.
+    pub fn format_price(&self, inr_amount: u32) -> String {
         let c = self.country();
-        let converted = (usd_amount as f64 * c.rate_from_usd).round() as u64;
+        let rate = self.rates.rate_for(c.currency_code);
+        let converted = (inr_amount as f64 * rate).round() as u64;
         format!("{}{}", c.currency_symbol, format_with_commas(converted))
     }
 
@@ -721,30 +783,12 @@ impl StoreState {
             .sum()
     }
 
-    pub fn discount(&self) -> u32 {
-        if self.promo_applied {
-            (self.subtotal() as f64 * 0.10).round() as u32
-        } else {
-            0
-        }
-    }
-
-    pub fn shipping(&self, express: bool) -> u32 {
-        if self.cart.is_empty() {
-            0
-        } else if express {
-            14
-        } else if self.subtotal().saturating_sub(self.discount()) >= 120 {
-            0
-        } else {
-            9
-        }
+    pub fn shipping(&self, _express: bool) -> u32 {
+        0
     }
 
     pub fn total(&self, express: bool) -> u32 {
-        self.subtotal()
-            .saturating_sub(self.discount())
-            .saturating_add(self.shipping(express))
+        self.subtotal().saturating_add(self.shipping(express))
     }
 
     pub fn is_wishlisted(&self, product_id: usize) -> bool {

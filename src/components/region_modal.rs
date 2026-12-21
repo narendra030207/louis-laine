@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 
-use crate::state::{find_country, StoreState, COUNTRIES};
+use crate::components::state::{find_country, StoreState, COUNTRIES};
 
 /// Luxury Country & State selector modal that updates currency across the entire store & checkout.
 #[component]
@@ -55,13 +55,26 @@ pub fn RegionModal() -> Element {
                 }
 
                 p { class: "pwa-modal-desc",
-                    "Select your delivery country and state to display prices and payments in your local currency."
+                    "Select your delivery country and state. Prices are based in INR (₹) and converted live to your local currency."
                 }
 
-                div { class: "auth-field",
-                    label { class: "auth-label", "Country / Currency" }
+                if active_country.currency_code != "INR" {
+                    {
+                        let r = s.rates.rate_for(active_country.currency_code);
+                        let inv = if r > 0.0 { 1.0 / r } else { 0.0 };
+                        let status_lbl = if s.rates.is_live { "Live rate" } else { "Est. rate" };
+                        rsx! {
+                            div { class: "auth-info", style: "margin-bottom: 4px; font-family: var(--font-mono); font-size: 11px;",
+                                "{status_lbl}: 1 {active_country.currency_code} ≈ ₹{inv:.2}"
+                            }
+                        }
+                    }
+                }
+
+                div { class: "md3-field",
+                    span { class: "md3-field-label", "Country / Currency" }
                     select {
-                        class: "auth-input",
+                        class: "md3-select",
                         value: "{s.country_code}",
                         onchange: move |e| {
                             let new_code = e.value();
@@ -85,12 +98,13 @@ pub fn RegionModal() -> Element {
                             }
                         }
                     }
+                    span { class: "md3-select-chevron", "▾" }
                 }
 
-                div { class: "auth-field",
-                    label { class: "auth-label", "State / Region" }
+                div { class: "md3-field",
+                    span { class: "md3-field-label", "State / Region" }
                     select {
-                        class: "auth-input",
+                        class: "md3-select",
                         value: "{s.state_name}",
                         onchange: move |e| {
                             let new_state = e.value();
@@ -106,6 +120,7 @@ pub fn RegionModal() -> Element {
                             }
                         }
                     }
+                    span { class: "md3-select-chevron", "▾" }
                 }
 
                 div { class: "pwa-modal-actions",

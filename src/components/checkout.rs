@@ -1,7 +1,6 @@
 use dioxus::prelude::*;
 
-use crate::components::garment_art::GarmentArt;
-use crate::state::{find_country, find_product, StoreState, COUNTRIES};
+use crate::components::state::{find_country, find_product, StoreState, COUNTRIES};
 use crate::Route;
 
 #[component]
@@ -20,21 +19,10 @@ pub fn Checkout() -> Element {
     let s = store();
     let active_country = s.country();
     let subtotal = s.subtotal();
-    let discount = s.discount();
-    let shipping = s.shipping(express_shipping());
-    let shipping_label = if shipping == 0 {
-        "Free".to_string()
-    } else {
-        s.format_price(shipping)
-    };
-    let std_ship_label = if subtotal.saturating_sub(discount) >= 120 {
-        "Free".to_string()
-    } else {
-        s.format_price(9)
-    };
-    let exp_ship_label = s.format_price(14);
+    let shipping_label = "Free";
+    let std_ship_label = "Free";
+    let exp_ship_label = "Free";
     let subtotal_str = s.format_price(subtotal);
-    let discount_str = s.format_price(discount);
     let total = s.total(express_shipping());
     let total_str = s.format_price(total);
     let currency_code = active_country.currency_code;
@@ -87,7 +75,6 @@ pub fn Checkout() -> Element {
         let order_code = format!("LL-{:06}", (subtotal * 7919 + 104729) % 999999);
         store.with_mut(|st| {
             st.cart.clear();
-            st.promo_applied = false;
             st.last_order_id = Some(order_code.clone());
             st.toast = Some(format!("Order {order_code} placed!"));
         });
@@ -105,7 +92,6 @@ pub fn Checkout() -> Element {
             }
 
             form { class: "checkout-grid", onsubmit: submit_order,
-                // Left: Shipping & Payment
                 div { class: "legal-card", style: "margin-bottom: 0;",
                     h2 { class: "checkout-sec-title", "1. Shipping Address" }
 
@@ -137,10 +123,10 @@ pub fn Checkout() -> Element {
                     }
 
                     div { class: "checkout-row-2",
-                        div { class: "auth-field",
-                            label { class: "auth-label", "Country / Currency" }
+                        div { class: "md3-field",
+                            span { class: "md3-field-label", "Country / Currency" }
                             select {
-                                class: "auth-input",
+                                class: "md3-select",
                                 value: "{s.country_code}",
                                 onchange: move |e| {
                                     let code = e.value();
@@ -165,11 +151,12 @@ pub fn Checkout() -> Element {
                                     }
                                 }
                             }
+                            span { class: "md3-select-chevron", "▾" }
                         }
-                        div { class: "auth-field",
-                            label { class: "auth-label", "State / Region" }
+                        div { class: "md3-field",
+                            span { class: "md3-field-label", "State / Region" }
                             select {
-                                class: "auth-input",
+                                class: "md3-select",
                                 value: "{s.state_name}",
                                 onchange: move |e| {
                                     let st_val = e.value();
@@ -190,6 +177,7 @@ pub fn Checkout() -> Element {
                                     }
                                 }
                             }
+                            span { class: "md3-select-chevron", "▾" }
                         }
                     }
 
@@ -262,7 +250,6 @@ pub fn Checkout() -> Element {
                     }
                 }
 
-                // Right: Order Summary
                 div { class: "legal-card", style: "margin-bottom: 0; align-self: start;",
                     h2 { class: "checkout-sec-title", "Order Summary ({s.cart_count()})" }
 
@@ -272,12 +259,10 @@ pub fn Checkout() -> Element {
                                 div { class: "cart-item",
                                     key: "chk-{idx}-{item.product_id}",
                                     div { class: "cart-item-thumb",
-                                        GarmentArt {
-                                            kind: prod.kind,
-                                            primary_hex: item.color_hex.clone(),
-                                            accent_hex: "#d4af6a".to_string(),
-                                            size: "58px".to_string(),
-                                            uid: format!("chk-{idx}-{}", prod.id),
+                                        img {
+                                            src: "{prod.image}",
+                                            alt: "{prod.name}",
+                                            class: "cart-photo",
                                         }
                                     }
                                     div { class: "cart-item-info",
@@ -302,12 +287,6 @@ pub fn Checkout() -> Element {
                         div { class: "cart-sum-row",
                             span { "Subtotal" }
                             span { "{subtotal_str}" }
-                        }
-                        if discount > 0 {
-                            div { class: "cart-sum-row discount",
-                                span { "Promo (LOUIS10)" }
-                                span { "−{discount_str}" }
-                            }
                         }
                         div { class: "cart-sum-row",
                             span { "Shipping" }

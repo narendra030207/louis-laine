@@ -1,22 +1,19 @@
 mod components;
-mod engine;
-mod state;
-mod views;
 
 use dioxus::prelude::*;
 
 use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
 use components::cart_drawer::CartDrawer;
+use components::checkout::Checkout;
+use components::home::Home;
+use components::login::Login;
+use components::privacy_policy::PrivacyPolicy;
+use components::product_detail::ProductDetail;
 use components::region_modal::RegionModal;
-use state::{find_country, StoreState};
-use views::checkout::Checkout;
-use views::home::Home;
-use views::login::Login;
-use views::privacy_policy::PrivacyPolicy;
-use views::product_detail::ProductDetail;
-use views::shop::{Shop, ShopCategory};
-use views::terms::Terms;
-use views::wishlist::Wishlist;
+use components::shop::{Shop, ShopCategory};
+use components::state::{find_country, StoreState};
+use components::terms::Terms;
+use components::wishlist::Wishlist;
 
 #[derive(Debug, Clone, Routable, PartialEq)]
 #[rustfmt::skip]
@@ -66,6 +63,46 @@ fn App() -> Element {
                 store.with_mut(|s| s.toast = None);
             });
         }
+    });
+
+    // Fetch real-time live INR exchange rates so USD/GBP/EUR/etc. stay accurate in real time
+    use_effect(move || {
+        spawn(async move {
+            let js = r#"
+                try {
+                    const res = await fetch('https://open.er-api.com/v6/latest/INR', { cache: 'no-store' });
+                    if (!res.ok) return '';
+                    const data = await res.json();
+                    const r = data && data.rates;
+                    if (!r || !r.USD) return '';
+                    return [r.USD, r.GBP, r.EUR, r.CAD, r.AUD, r.AED, r.JPY].join('\n');
+                } catch(_) {
+                    return '';
+                }
+            "#;
+            if let Ok(val) = document::eval(js).await {
+                if let Some(raw) = val.as_str() {
+                    if !raw.is_empty() {
+                        let nums: Vec<f64> = raw
+                            .split('\n')
+                            .filter_map(|p| p.trim().parse::<f64>().ok())
+                            .collect();
+                        if nums.len() == 7 {
+                            store.with_mut(|s| {
+                                s.rates.usd = nums[0];
+                                s.rates.gbp = nums[1];
+                                s.rates.eur = nums[2];
+                                s.rates.cad = nums[3];
+                                s.rates.aud = nums[4];
+                                s.rates.aed = nums[5];
+                                s.rates.jpy = nums[6];
+                                s.rates.is_live = true;
+                            });
+                        }
+                    }
+                }
+            }
+        });
     });
 
     // Restore saved country & state currency preference from localStorage

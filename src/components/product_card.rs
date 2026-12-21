@@ -4,8 +4,7 @@ use dioxus::prelude::*;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-use crate::components::garment_art::GarmentArt;
-use crate::state::{add_to_cart, toggle_wishlist, Product, StoreState, SIZES};
+use crate::components::state::{add_to_cart, toggle_wishlist, Product, StoreState, SIZES};
 use crate::Route;
 
 /// Luxury lazy-loading product card with shimmer skeleton, live color swatch switching,
@@ -92,12 +91,7 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
     } else {
         "look-card-skeleton"
     };
-    let discount_pct = product
-        .original_price
-        .map(|orig| (((orig - product.price) as f64 / orig as f64) * 100.0).round() as u32);
-
     let price_str = store().format_price(product.price);
-    let orig_price_str = product.original_price.map(|o| store().format_price(o));
 
     rsx! {
         article {
@@ -113,9 +107,6 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
                 div { class: "prod-badges",
                     if let Some(badge) = product.badge {
                         span { class: "prod-badge", "{badge}" }
-                    }
-                    if let Some(pct) = discount_pct {
-                        span { class: "prod-badge sale", "-{pct}%" }
                     }
                 }
 
@@ -144,13 +135,13 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
                 div { class: "{skel_class}" }
 
                 if loaded() {
-                    div { class: "prod-art-wrap",
-                        GarmentArt {
-                            kind: product.kind,
-                            primary_hex: active_color.hex.to_string(),
-                            accent_hex: active_color.accent.to_string(),
-                            size: "210px".to_string(),
-                            uid: format!("card-{}-{}", product.id, index),
+                    div { class: "prod-art-wrap prod-photo-wrap",
+                        img {
+                            src: "{product.image}",
+                            alt: "{product.name}",
+                            class: "prod-photo",
+                            loading: "lazy",
+                            decoding: "async",
                         }
                     }
                 }
@@ -190,13 +181,23 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
 
                 h3 { class: "prod-title", "{product.name}" }
                 p { class: "prod-subtitle", "{product.subtitle}" }
+                div { style: "display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; margin-bottom: 6px; letter-spacing: 0.05em;",
+                    span { style: "color: #5eead4; font-weight: 600;", "Free Delivery" }
+                    span { style: "color: #fb7185; font-weight: 600;", "Only {product.stock} left" }
+                }
+
+                div {
+                    style: "display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 6px; color: var(--ink-secondary);",
+                    span { style: "letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; color: var(--ink-muted);", "Color" }
+                    span { style: "display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink-primary);",
+                        span { style: "width: 8px; height: 8px; border-radius: 50%; background: {active_color.hex}; border: 1px solid rgba(255, 255, 255, 0.4); display: inline-block;" }
+                        "{active_color.name}"
+                    }
+                }
 
                 div { class: "prod-bottom-row",
                     div { class: "prod-price-wrap",
                         span { class: "prod-price", "{price_str}" }
-                        if let Some(orig) = orig_price_str {
-                            span { class: "prod-price-orig", "{orig}" }
-                        }
                     }
 
                     // Live color swatches

@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::components::product_card::ProductCard;
-use crate::state::{Category, CATALOG};
+use crate::components::state::{Category, CATALOG};
 use crate::Route;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +39,6 @@ fn ShopContent(initial_slug: String) -> Element {
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
 
-    // Sync if navigated to a different category slug
     use_effect(move || {
         active_cat.set(parse_cat(&initial_slug));
     });
@@ -118,7 +117,6 @@ fn ShopContent(initial_slug: String) -> Element {
                 }
             }
 
-            // Category Filter Chips
             div { class: "shop-filter-strip",
                 for c in Category::ALL {
                     button {

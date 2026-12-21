@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::components::product_card::ProductCard;
-use crate::state::{StoreState, CATALOG};
+use crate::components::state::{StoreState, CATALOG};
 use crate::Route;
 
 #[component]
