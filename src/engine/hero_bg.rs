@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
-use crate::engine::RafCallback;
+type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
 
 struct RibbonNode {
     phase: f64,

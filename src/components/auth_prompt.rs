@@ -1,5 +1,7 @@
 use dioxus::prelude::*;
 
+use crate::Route;
+
 /// Controls whether the AirlogCloud-style top-right / bottom-sheet auth popup is open.
 #[derive(Clone, Copy, PartialEq)]
 pub struct AuthModalSignal(pub Signal<bool>);
@@ -10,6 +12,7 @@ pub struct AuthUser {
     pub name: String,
     pub email: String,
     pub provider: String,
+    pub picture: Option<String>,
 }
 
 impl AuthUser {
@@ -47,7 +50,10 @@ fn persist_user_js(user: &AuthUser) -> String {
 
 /// Shared Google + Email/Password form used by both the popup dialog and the `/login` page.
 #[component]
-pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
+pub fn AuthFormBody(
+    on_success: EventHandler<AuthUser>,
+    #[props(default)] on_navigate: Option<EventHandler<()>>,
+) -> Element {
     let mut is_loading_google = use_signal(|| false);
     let mut is_loading_email = use_signal(|| false);
     let mut is_signup = use_signal(|| false);
@@ -67,35 +73,51 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
                 return (async () => {
                     if (typeof window.triggerGoogleOAuth === 'function') {
                         try {
-                            await window.triggerGoogleOAuth();
-                            return "oauth_started";
+                            const res = await window.triggerGoogleOAuth();
+                            if (res && res.mode === 'popup' && res.user) {
+                                const u = res.user;
+                                return 'popup\n' + (u.email || '') + '\n' + (u.name || '') + '\n' + (u.picture || '');
+                            }
+                            return 'redirect';
                         } catch(e) {
-                            return "err:" + String(e);
+                            return 'err\n' + String(e);
                         }
                     }
-                    return "no_provider";
+                    return 'err\nGoogle Sign-In is still loading. Please try again.';
                 })();
             "#;
             if let Ok(res) = document::eval(js).await {
-                match res.as_str() {
-                    Some("oauth_started") => {
+                if let Some(raw) = res.as_str() {
+                    if raw == "redirect" {
                         info_msg.set(Some("Redirecting to Google Sign-In...".to_string()));
+                        return;
                     }
-                    Some(s) if s.starts_with("err:") => {
+                    if let Some(rest) = raw.strip_prefix("popup\n") {
+                        let mut parts = rest.splitn(3, '\n');
+                        let email = parts.next().unwrap_or("").to_string();
+                        let name = parts.next().unwrap_or("Designer").to_string();
+                        let picture = parts
+                            .next()
+                            .filter(|s| !s.is_empty())
+                            .map(|s| s.to_string());
                         is_loading_google.set(false);
-                        error_msg.set(Some(s.trim_start_matches("err:").to_string()));
+                        on_success.call(AuthUser {
+                            name,
+                            email,
+                            provider: "google".to_string(),
+                            picture,
+                        });
+                        return;
                     }
-                    _ => {
+                    if let Some(err) = raw.strip_prefix("err\n") {
                         is_loading_google.set(false);
-                        info_msg.set(Some(
-                            "Google OAuth isn't configured yet — attach window.triggerGoogleOAuth() or sign in with email & password below.".to_string(),
-                        ));
+                        error_msg.set(Some(err.to_string()));
+                        return;
                     }
                 }
-            } else {
-                is_loading_google.set(false);
-                error_msg.set(Some("Unable to start Google Sign-In.".to_string()));
             }
+            is_loading_google.set(false);
+            error_msg.set(Some("Unable to start Google Sign-In.".to_string()));
         });
     };
 
@@ -138,6 +160,7 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
             name: display_name,
             email,
             provider: "email".to_string(),
+            picture: None,
         };
         let js = persist_user_js(&user);
         let _ = document::eval(&js);
@@ -324,7 +347,29 @@ pub fn AuthFormBody(on_success: EventHandler<AuthUser>) -> Element {
         }
 
         div { class: "auth-legal",
-            "By continuing, you agree to LOUIS LAINE's Terms of Service and Privacy Policy."
+            "By continuing, you agree to LOUIS LAINE's "
+            Link {
+                to: Route::Terms {},
+                class: "auth-legal-link",
+                onclick: move |_| {
+                    if let Some(cb) = on_navigate {
+                        cb.call(());
+                    }
+                },
+                "Terms & Conditions"
+            }
+            " and "
+            Link {
+                to: Route::PrivacyPolicy {},
+                class: "auth-legal-link",
+                onclick: move |_| {
+                    if let Some(cb) = on_navigate {
+                        cb.call(());
+                    }
+                },
+                "Privacy Policy"
+            }
+            "."
         }
     }
 }
@@ -437,7 +482,18 @@ pub fn AuthPrompt() -> Element {
                 // Popup Header: Brand + Close 'X'
                 div { class: "auth-header",
                     div { class: "auth-brand",
-                        div { class: "auth-brand-icon", "LL" }
+                        div { class: "auth-brand-icon",
+                            svg {
+                                view_box: "0 0 100 100",
+                                width: "20",
+                                height: "20",
+                                fill: "none",
+                                path {
+                                    d: "M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z",
+                                    fill: "#f0d399",
+                                }
+                            }
+                        }
                         div { class: "auth-brand-meta",
                             span { class: "auth-brand-title", "LOUIS LAINE" }
                             span { class: "auth-brand-domain", "Digital Couture Atelier" }
@@ -466,6 +522,9 @@ pub fn AuthPrompt() -> Element {
                 AuthFormBody {
                     on_success: move |user: AuthUser| {
                         auth_user.0.set(Some(user));
+                        auth_modal.0.set(false);
+                    },
+                    on_navigate: move |_| {
                         auth_modal.0.set(false);
                     },
                 }

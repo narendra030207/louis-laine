@@ -6,12 +6,17 @@ mod views;
 use dioxus::prelude::*;
 
 use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
-use state::DesignState;
-use views::atelier::Atelier;
+use components::cart_drawer::CartDrawer;
+use components::region_modal::RegionModal;
+use state::{find_country, StoreState};
+use views::checkout::Checkout;
 use views::home::Home;
 use views::login::Login;
-use views::patterns::Patterns;
-use views::runway::Runway;
+use views::privacy_policy::PrivacyPolicy;
+use views::product_detail::ProductDetail;
+use views::shop::{Shop, ShopCategory};
+use views::terms::Terms;
+use views::wishlist::Wishlist;
 
 #[derive(Debug, Clone, Routable, PartialEq)]
 #[rustfmt::skip]
@@ -19,17 +24,24 @@ pub enum Route {
     #[layout(Navbar)]
     #[route("/")]
     Home {},
-    #[route("/atelier")]
-    Atelier {},
-    #[route("/runway")]
-    Runway {},
-    #[route("/patterns")]
-    Patterns {},
+    #[route("/shop")]
+    Shop {},
+    #[route("/shop/:category")]
+    ShopCategory { category: String },
+    #[route("/product/:id")]
+    ProductDetail { id: usize },
+    #[route("/wishlist")]
+    Wishlist {},
+    #[route("/checkout")]
+    Checkout {},
     #[route("/login")]
     Login {},
+    #[route("/privacy-policy")]
+    PrivacyPolicy {},
+    #[route("/terms-and-conditions")]
+    Terms {},
 }
 
-const FAVICON: Asset = asset!("/assets/favicon.ico");
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 
@@ -39,41 +51,96 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let design = use_signal(DesignState::default);
+    let mut store = use_signal(StoreState::default);
     let auth_modal = use_signal(|| false);
     let mut auth_user = use_signal(|| None::<AuthUser>);
-    use_context_provider(|| design);
+    use_context_provider(|| store);
     use_context_provider(|| AuthModalSignal(auth_modal));
     use_context_provider(|| AuthUserSignal(auth_user));
 
-    // Restore saved session & dismiss splash preloader smoothly (matches AirlogCloud & Home)
+    // Auto-clear toast messages after 2.6 seconds
+    use_effect(move || {
+        if store().toast.is_some() {
+            spawn(async move {
+                let _ = document::eval("await new Promise(r => setTimeout(r, 2600));").await;
+                store.with_mut(|s| s.toast = None);
+            });
+        }
+    });
+
+    // Restore saved country & state currency preference from localStorage
     use_effect(move || {
         spawn(async move {
             let js = r#"
                 try {
-                    const email = localStorage.getItem('louis_user_email') || '';
-                    const name = localStorage.getItem('louis_user_name') || '';
-                    const provider = localStorage.getItem('louis_user_provider') || 'email';
-                    if (email) {
-                        return email + '\n' + (name || email.split('@')[0]) + '\n' + provider;
-                    }
+                    const code = localStorage.getItem('louis_country') || '';
+                    const st = localStorage.getItem('louis_state') || '';
+                    if (code) return code + '\n' + st;
                 } catch(_) {}
                 return '';
             "#;
             if let Ok(val) = document::eval(js).await {
-                if let Some(s) = val.as_str() {
-                    if !s.is_empty() {
-                        let mut parts = s.splitn(3, '\n');
-                        let email = parts.next().unwrap_or("").to_string();
-                        let name = parts.next().unwrap_or("").to_string();
-                        let provider = parts.next().unwrap_or("email").to_string();
-                        if !email.is_empty() {
-                            auth_user.set(Some(AuthUser {
-                                name,
-                                email,
-                                provider,
-                            }));
+                if let Some(raw) = val.as_str() {
+                    if !raw.is_empty() {
+                        let mut parts = raw.splitn(2, '\n');
+                        let code = parts.next().unwrap_or("US");
+                        let st_saved = parts.next().unwrap_or("");
+                        let c = find_country(code);
+                        let st_final = if st_saved.is_empty() {
+                            c.states.first().copied().unwrap_or("").to_string()
+                        } else {
+                            st_saved.to_string()
+                        };
+                        store.with_mut(|s| {
+                            s.country_code = c.code.to_string();
+                            s.state_name = st_final;
+                        });
+                    }
+                }
+            }
+        });
+    });
+
+    // Restore saved session, listen for live Google/Supabase auth events & dismiss preloader
+    use_effect(move || {
+        spawn(async move {
+            let js = r#"
+                const sendCurrent = () => {
+                    try {
+                        const email = localStorage.getItem('louis_user_email') || '';
+                        const name = localStorage.getItem('louis_user_name') || '';
+                        const provider = localStorage.getItem('louis_user_provider') || 'email';
+                        const picture = localStorage.getItem('louis_user_picture') || '';
+                        if (email) {
+                            dioxus.send('user\n' + email + '\n' + (name || email.split('@')[0]) + '\n' + provider + '\n' + picture);
+                            return;
                         }
+                    } catch(_) {}
+                    dioxus.send('none');
+                };
+                sendCurrent();
+                window.addEventListener('louis-auth-changed', sendCurrent);
+            "#;
+            let mut eval = document::eval(js);
+            while let Ok(s) = eval.recv::<String>().await {
+                if s == "none" {
+                    auth_user.set(None);
+                } else if let Some(rest) = s.strip_prefix("user\n") {
+                    let mut parts = rest.splitn(4, '\n');
+                    let email = parts.next().unwrap_or("").to_string();
+                    let name = parts.next().unwrap_or("").to_string();
+                    let provider = parts.next().unwrap_or("email").to_string();
+                    let picture = parts
+                        .next()
+                        .filter(|p| !p.is_empty())
+                        .map(|p| p.to_string());
+                    if !email.is_empty() {
+                        auth_user.set(Some(AuthUser {
+                            name,
+                            email,
+                            provider,
+                            picture,
+                        }));
                     }
                 }
             }
@@ -92,8 +159,8 @@ fn App() -> Element {
     });
 
     rsx! {
-        document::Title { "LOUIS LAINE" }
-        document::Link { rel: "icon", href: FAVICON }
+        document::Title { "LOUIS LAINE — Ready-to-Wear Fashion" }
+        document::Link { rel: "icon", r#type: "image/svg+xml", href: "/favicon.svg?v=3" }
         document::Stylesheet { rel: "stylesheet", href: MAIN_CSS }
         document::Stylesheet { rel: "stylesheet", href: TAILWIND_CSS }
         div { class: "app-shell",
@@ -105,6 +172,7 @@ fn App() -> Element {
 #[component]
 fn Navbar() -> Element {
     let current_route = use_route::<Route>();
+    let mut store = use_context::<Signal<StoreState>>();
     let mut auth_modal = use_context::<AuthModalSignal>();
     let auth_user = use_context::<AuthUserSignal>();
     let nav = use_navigator();
@@ -112,7 +180,7 @@ fn Navbar() -> Element {
     let mut is_offline = use_signal(|| false);
     let mut pwa_guide_modal = use_signal(|| None::<String>);
 
-    // Detect if LOUIS LAINE PWA is installed & monitor live online/offline status (matches AirlogCloud)
+    // Detect if LOUIS LAINE PWA is installed & monitor live online/offline status
     use_effect(move || {
         spawn(async move {
             let js = r#"
@@ -152,7 +220,7 @@ fn Navbar() -> Element {
         });
     });
 
-    // Trigger deferredInstallPrompt synchronously inside native DOM gesture so browsers never throw NotAllowedError
+    // Trigger deferredInstallPrompt synchronously inside native DOM gesture
     use_effect(move || {
         let _ = document::eval(
             r#"
@@ -193,32 +261,108 @@ fn Navbar() -> Element {
         );
     });
 
-    let link_cls = |target: &Route| {
-        if current_route == *target {
-            "ll-nav-link active"
-        } else {
-            "ll-nav-link"
-        }
-    };
+    let is_home = current_route == Route::Home {};
+    let is_wish = current_route == Route::Wishlist {};
+    let is_shop_active = matches!(
+        current_route,
+        Route::Shop {} | Route::ShopCategory { .. } | Route::ProductDetail { .. }
+    );
+    let bag_count = store().cart_count();
+    let wish_count = store().wishlist.len();
 
     rsx! {
         header { class: "ll-nav",
             Link { to: Route::Home {}, class: "ll-brand",
-                div { class: "ll-brand-mark", "LL" }
+                div { class: "ll-brand-mark",
+                    svg {
+                        view_box: "0 0 100 100",
+                        width: "22",
+                        height: "22",
+                        fill: "none",
+                        defs {
+                            linearGradient {
+                                id: "nav-ll-gold",
+                                x1: "0%",
+                                y1: "0%",
+                                x2: "100%",
+                                y2: "100%",
+                                stop { offset: "0%", stop_color: "#f5de8e" }
+                                stop { offset: "35%", stop_color: "#d4a644" }
+                                stop { offset: "65%", stop_color: "#f9e9a8" }
+                                stop { offset: "100%", stop_color: "#c99635" }
+                            }
+                        }
+                        path {
+                            d: "M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z",
+                            fill: "url(#nav-ll-gold)",
+                        }
+                    }
+                }
                 div { class: "ll-brand-text",
                     span { class: "ll-brand-name", "LOUIS LAINE" }
-                    span { class: "ll-brand-sub", "Paris • Digital Atelier" }
+                    span { class: "ll-brand-sub", "Ready-to-Wear" }
                 }
             }
 
             nav { class: "ll-nav-links",
-                Link { to: Route::Home {}, class: link_cls(&Route::Home {}), "Maison" }
-                Link { to: Route::Atelier {}, class: link_cls(&Route::Atelier {}), "Atelier" }
-                Link { to: Route::Runway {}, class: link_cls(&Route::Runway {}), "Runway" }
-                Link { to: Route::Patterns {}, class: link_cls(&Route::Patterns {}), "Patterns" }
+                Link {
+                    to: Route::Home {},
+                    class: if is_home { "ll-nav-link active" } else { "ll-nav-link" },
+                    "Home"
+                }
+                Link {
+                    to: Route::Shop {},
+                    class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
+                    "Shop"
+                }
+                Link {
+                    to: Route::Wishlist {},
+                    class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
+                    if wish_count > 0 {
+                        "Wishlist ({wish_count})"
+                    } else {
+                        "Wishlist"
+                    }
+                }
             }
 
             div { class: "ll-nav-actions",
+                // Country / Currency Selector Pill
+                button {
+                    r#type: "button",
+                    class: "btn-chip",
+                    title: "Change Country, State & Currency",
+                    style: "font-family: var(--font-mono); font-size: 11px; padding: 7px 11px; white-space: nowrap;",
+                    onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
+                    "{store().country_code} • {store().country().currency_code}"
+                }
+
+                // Shopping Bag Icon Button with Live Count Badge
+                button {
+                    r#type: "button",
+                    class: "pwa-icon-btn nav-bag-btn",
+                    title: "Shopping Bag",
+                    aria_label: "Shopping Bag",
+                    onclick: move |_| store.with_mut(|s| s.cart_open = true),
+                    svg {
+                        width: "18",
+                        height: "18",
+                        view_box: "0 0 24 24",
+                        fill: "none",
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" }
+                        line { x1: "3", y1: "6", x2: "21", y2: "6" }
+                        path { d: "M16 10a4 4 0 0 1-8 0" }
+                    }
+                    if bag_count > 0 {
+                        span { class: "nav-bag-badge", "{bag_count}" }
+                    }
+                }
+
+                // Login / User Profile Pill
                 if let Some(user) = auth_user.0() {
                     button {
                         r#type: "button",
@@ -227,7 +371,16 @@ fn Navbar() -> Element {
                         onclick: move |_| {
                             nav.push(Route::Login {});
                         },
-                        span { class: "ll-user-avatar", "{user.initials()}" }
+                        if let Some(pic) = user.picture.clone() {
+                            img {
+                                src: "{pic}",
+                                alt: "{user.name}",
+                                class: "ll-user-avatar",
+                                style: "object-fit: cover;",
+                            }
+                        } else {
+                            span { class: "ll-user-avatar", "{user.initials()}" }
+                        }
                         span { class: "ll-user-name", "{user.name}" }
                     }
                 } else {
@@ -329,7 +482,6 @@ fn Navbar() -> Element {
                             });
                         },
                         if is_installed() {
-                            // Trash / Uninstall App Icon
                             svg {
                                 width: "18",
                                 height: "18",
@@ -346,7 +498,6 @@ fn Navbar() -> Element {
                                 line { x1: "14", y1: "11", x2: "14", y2: "17" }
                             }
                         } else {
-                            // Chrome Desktop Omnibox Install Icon
                             svg {
                                 width: "18",
                                 height: "18",
@@ -468,6 +619,12 @@ fn Navbar() -> Element {
             }
         }
 
+        if let Some(msg) = store().toast {
+            div { class: "ll-toast", "{msg}" }
+        }
+
+        CartDrawer {}
+        RegionModal {}
         AuthPrompt {}
 
         Outlet::<Route> {}

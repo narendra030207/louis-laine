@@ -1,497 +1,796 @@
 use dioxus::prelude::*;
 
-/// Garment silhouette archetypes simulated by the Verlet cloth engine.
+/// Readymade garment categories for the LOUIS LAINE B2C storefront.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Silhouette {
-    Ballgown,
-    BiasSlip,
-    PleatedCape,
-    Mermaid,
-    ALineCoat,
-    StructuredBlazer,
+pub enum Category {
+    All,
+    TShirts,
+    HalfShirts,
+    FullShirts,
+    Jeans,
+    Trousers,
+    Jackets,
+    Knitwear,
 }
 
-impl Silhouette {
-    pub const ALL: [Silhouette; 6] = [
-        Silhouette::Ballgown,
-        Silhouette::BiasSlip,
-        Silhouette::PleatedCape,
-        Silhouette::Mermaid,
-        Silhouette::ALineCoat,
-        Silhouette::StructuredBlazer,
+impl Category {
+    pub const ALL: [Category; 8] = [
+        Category::All,
+        Category::TShirts,
+        Category::HalfShirts,
+        Category::FullShirts,
+        Category::Jeans,
+        Category::Trousers,
+        Category::Jackets,
+        Category::Knitwear,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Ballgown => "Ballgown",
-            Self::BiasSlip => "Bias Slip",
-            Self::PleatedCape => "Pleated Cape",
-            Self::Mermaid => "Mermaid",
-            Self::ALineCoat => "A-Line Coat",
-            Self::StructuredBlazer => "Atelier Blazer",
+            Self::All => "All",
+            Self::TShirts => "T-Shirts",
+            Self::HalfShirts => "Half-Sleeve Shirts",
+            Self::FullShirts => "Full-Sleeve Shirts",
+            Self::Jeans => "Jeans",
+            Self::Trousers => "Trousers",
+            Self::Jackets => "Jackets",
+            Self::Knitwear => "Hoodies & Polos",
         }
     }
 
-    pub fn subtitle(self) -> &'static str {
+    pub fn short_label(self) -> &'static str {
         match self {
-            Self::Ballgown => "Full crinoline sweep",
-            Self::BiasSlip => "Liquid 45° drape",
-            Self::PleatedCape => "Sculpted shoulders",
-            Self::Mermaid => "Fitted flare train",
-            Self::ALineCoat => "Tailored wool flare",
-            Self::StructuredBlazer => "Architectural lapel",
+            Self::All => "All",
+            Self::TShirts => "T-Shirts",
+            Self::HalfShirts => "Half Shirts",
+            Self::FullShirts => "Full Shirts",
+            Self::Jeans => "Jeans",
+            Self::Trousers => "Trousers",
+            Self::Jackets => "Jackets",
+            Self::Knitwear => "Knitwear",
         }
     }
 
-    pub fn code(self) -> &'static str {
+    pub fn slug(self) -> &'static str {
         match self {
-            Self::Ballgown => "LL-01",
-            Self::BiasSlip => "LL-02",
-            Self::PleatedCape => "LL-03",
-            Self::Mermaid => "LL-04",
-            Self::ALineCoat => "LL-05",
-            Self::StructuredBlazer => "LL-06",
+            Self::All => "all",
+            Self::TShirts => "t-shirts",
+            Self::HalfShirts => "half-shirts",
+            Self::FullShirts => "full-shirts",
+            Self::Jeans => "jeans",
+            Self::Trousers => "trousers",
+            Self::Jackets => "jackets",
+            Self::Knitwear => "knitwear",
         }
     }
 }
 
-/// Physically inspired fabric shader & cloth dynamics presets.
+/// Visual silhouette archetype rendered by the studio-lit garment illustration engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FabricType {
-    SilkCharmeuse,
-    CrushedVelvet,
-    MetallicBrocade,
-    ChantillyLace,
-    BoucleTweed,
-    CoutureSequin,
-}
-
-impl FabricType {
-    pub const ALL: [FabricType; 6] = [
-        FabricType::SilkCharmeuse,
-        FabricType::CrushedVelvet,
-        FabricType::MetallicBrocade,
-        FabricType::ChantillyLace,
-        FabricType::BoucleTweed,
-        FabricType::CoutureSequin,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::SilkCharmeuse => "Silk Charmeuse",
-            Self::CrushedVelvet => "Crushed Velvet",
-            Self::MetallicBrocade => "Gold Brocade",
-            Self::ChantillyLace => "Chantilly Lace",
-            Self::BoucleTweed => "Bouclé Tweed",
-            Self::CoutureSequin => "Couture Sequin",
-        }
-    }
-
-    pub fn weight_label(self) -> &'static str {
-        match self {
-            Self::SilkCharmeuse => "95 gsm • Fluid",
-            Self::CrushedVelvet => "280 gsm • Lush",
-            Self::MetallicBrocade => "340 gsm • Crisp",
-            Self::ChantillyLace => "65 gsm • Sheer",
-            Self::BoucleTweed => "420 gsm • Structured",
-            Self::CoutureSequin => "390 gsm • Shimmer",
-        }
-    }
-
-    /// Physical damping & stiffness defaults (stiffness, gravity_scale, sheen).
-    pub fn physics_defaults(self) -> (f64, f64, f64) {
-        match self {
-            Self::SilkCharmeuse => (0.58, 0.85, 0.92),
-            Self::CrushedVelvet => (0.72, 1.15, 0.65),
-            Self::MetallicBrocade => (0.90, 1.05, 0.98),
-            Self::ChantillyLace => (0.48, 0.72, 0.45),
-            Self::BoucleTweed => (0.94, 1.25, 0.30),
-            Self::CoutureSequin => (0.78, 1.18, 1.00),
-        }
-    }
-}
-
-/// Studio lighting rigs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LightingPreset {
-    ParisianNoir,
-    GoldenHour,
-    IceRunway,
-    CrimsonEditorial,
-}
-
-impl LightingPreset {
-    pub const ALL: [LightingPreset; 4] = [
-        LightingPreset::ParisianNoir,
-        LightingPreset::GoldenHour,
-        LightingPreset::IceRunway,
-        LightingPreset::CrimsonEditorial,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ParisianNoir => "Paris Noir",
-            Self::GoldenHour => "Golden Hour",
-            Self::IceRunway => "Ice Runway",
-            Self::CrimsonEditorial => "Crimson Gala",
-        }
-    }
-
-    pub fn key_color(self) -> (u8, u8, u8) {
-        match self {
-            Self::ParisianNoir => (255, 240, 214),
-            Self::GoldenHour => (255, 206, 138),
-            Self::IceRunway => (210, 232, 255),
-            Self::CrimsonEditorial => (255, 165, 178),
-        }
-    }
-
-    pub fn rim_color(self) -> (u8, u8, u8) {
-        match self {
-            Self::ParisianNoir => (212, 175, 106),
-            Self::GoldenHour => (255, 150, 96),
-            Self::IceRunway => (128, 198, 255),
-            Self::CrimsonEditorial => (196, 62, 94),
-        }
-    }
-
-    pub fn bg_top(self) -> &'static str {
-        match self {
-            Self::ParisianNoir => "#17131c",
-            Self::GoldenHour => "#231710",
-            Self::IceRunway => "#0d1624",
-            Self::CrimsonEditorial => "#210d14",
-        }
-    }
-}
-
-#[allow(clippy::upper_case_acronyms)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GarmentSize {
-    XS,
-    S,
-    M,
-    L,
-    XL,
-    XXL,
-}
-
-impl GarmentSize {
-    pub const ALL: [GarmentSize; 6] = [
-        GarmentSize::XS,
-        GarmentSize::S,
-        GarmentSize::M,
-        GarmentSize::L,
-        GarmentSize::XL,
-        GarmentSize::XXL,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::XS => "XS",
-            Self::S => "S",
-            Self::M => "M",
-            Self::L => "L",
-            Self::XL => "XL",
-            Self::XXL => "XXL",
-        }
-    }
-
-    /// (bust_cm, waist_cm, hip_cm, grade_scale)
-    pub fn measurements(self) -> (f64, f64, f64, f64) {
-        match self {
-            Self::XS => (80.0, 62.0, 88.0, 0.88),
-            Self::S => (84.0, 66.0, 92.0, 0.94),
-            Self::M => (88.0, 70.0, 96.0, 1.00),
-            Self::L => (94.0, 76.0, 102.0, 1.07),
-            Self::XL => (100.0, 82.0, 108.0, 1.14),
-            Self::XXL => (108.0, 90.0, 116.0, 1.22),
-        }
-    }
+pub enum GarmentKind {
+    TShirt,
+    HalfShirt,
+    FullShirt,
+    Jeans,
+    Trousers,
+    Jacket,
+    Polo,
+    Hoodie,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SwatchColor {
+pub struct ProductColor {
     pub name: &'static str,
     pub hex: &'static str,
-    pub r: u8,
-    pub g: u8,
-    pub b: u8,
+    pub accent: &'static str,
 }
 
-pub const COUTURE_SWATCHES: [SwatchColor; 8] = [
-    SwatchColor {
-        name: "Champagne",
-        hex: "#d4af6a",
-        r: 212,
-        g: 175,
-        b: 106,
-    },
-    SwatchColor {
-        name: "Burgundy",
-        hex: "#8e2940",
-        r: 142,
-        g: 41,
-        b: 64,
-    },
-    SwatchColor {
-        name: "Midnight",
-        hex: "#1b2847",
-        r: 27,
-        g: 40,
-        b: 71,
-    },
-    SwatchColor {
-        name: "Emerald",
-        hex: "#1c5e50",
-        r: 28,
-        g: 94,
-        b: 80,
-    },
-    SwatchColor {
-        name: "Alabaster",
-        hex: "#ece2d2",
-        r: 236,
-        g: 226,
-        b: 210,
-    },
-    SwatchColor {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Product {
+    pub id: usize,
+    pub sku: &'static str,
+    pub name: &'static str,
+    pub subtitle: &'static str,
+    pub category: Category,
+    pub kind: GarmentKind,
+    pub price: u32,
+    pub original_price: Option<u32>,
+    pub rating: f32,
+    pub reviews: u32,
+    pub badge: Option<&'static str>,
+    pub description: &'static str,
+    pub fabric: &'static str,
+    pub fit: &'static str,
+    pub care: &'static str,
+    pub colors: &'static [ProductColor],
+}
+
+pub const SIZES: [&str; 6] = ["XS", "S", "M", "L", "XL", "XXL"];
+
+const TEE_COLORS: [ProductColor; 4] = [
+    ProductColor {
         name: "Obsidian",
-        hex: "#232028",
-        r: 35,
-        g: 32,
-        b: 40,
+        hex: "#211f26",
+        accent: "#d4af6a",
     },
-    SwatchColor {
-        name: "Rosewood",
-        hex: "#b86b77",
-        r: 184,
-        g: 107,
-        b: 119,
+    ProductColor {
+        name: "Chalk",
+        hex: "#ece5d8",
+        accent: "#a89d8b",
     },
-    SwatchColor {
-        name: "Copper",
-        hex: "#b5693c",
-        r: 181,
-        g: 105,
-        b: 60,
+    ProductColor {
+        name: "Slate Blue",
+        hex: "#334763",
+        accent: "#c7d4e6",
+    },
+    ProductColor {
+        name: "Burgundy",
+        hex: "#6e2736",
+        accent: "#d9b199",
     },
 ];
 
-pub fn hex_to_rgb(hex: &str) -> (u8, u8, u8) {
-    let clean = hex.trim_start_matches('#');
-    if clean.len() == 6 {
-        let r = u8::from_str_radix(&clean[0..2], 16).unwrap_or(212);
-        let g = u8::from_str_radix(&clean[2..4], 16).unwrap_or(175);
-        let b = u8::from_str_radix(&clean[4..6], 16).unwrap_or(106);
-        (r, g, b)
-    } else {
-        (212, 175, 106)
-    }
+const SHIRT_COLORS: [ProductColor; 4] = [
+    ProductColor {
+        name: "Ivory Linen",
+        hex: "#ebe2d2",
+        accent: "#b8a88d",
+    },
+    ProductColor {
+        name: "Sage",
+        hex: "#53685e",
+        accent: "#d8cbb5",
+    },
+    ProductColor {
+        name: "Midnight",
+        hex: "#1f2a42",
+        accent: "#d4af6a",
+    },
+    ProductColor {
+        name: "Terracotta",
+        hex: "#9b5642",
+        accent: "#f0d399",
+    },
+];
+
+const FULL_SHIRT_COLORS: [ProductColor; 4] = [
+    ProductColor {
+        name: "Crisp White",
+        hex: "#f1ece4",
+        accent: "#b5ac9d",
+    },
+    ProductColor {
+        name: "Sky Oxford",
+        hex: "#6d88a8",
+        accent: "#e8eef5",
+    },
+    ProductColor {
+        name: "Charcoal",
+        hex: "#2c2b32",
+        accent: "#d4af6a",
+    },
+    ProductColor {
+        name: "Olive",
+        hex: "#4d5540",
+        accent: "#d7c9ab",
+    },
+];
+
+const JEANS_COLORS: [ProductColor; 3] = [
+    ProductColor {
+        name: "Raw Indigo",
+        hex: "#23344f",
+        accent: "#c99a5b",
+    },
+    ProductColor {
+        name: "Washed Black",
+        hex: "#232327",
+        accent: "#8c8992",
+    },
+    ProductColor {
+        name: "Vintage Blue",
+        hex: "#4a6687",
+        accent: "#d4a96a",
+    },
+];
+
+const TROUSER_COLORS: [ProductColor; 3] = [
+    ProductColor {
+        name: "Sandstone",
+        hex: "#b8a78c",
+        accent: "#6e614e",
+    },
+    ProductColor {
+        name: "Espresso",
+        hex: "#3b2f2a",
+        accent: "#c9a675",
+    },
+    ProductColor {
+        name: "Noir",
+        hex: "#1f1e23",
+        accent: "#d4af6a",
+    },
+];
+
+const JACKET_COLORS: [ProductColor; 3] = [
+    ProductColor {
+        name: "Deep Noir",
+        hex: "#1d1b22",
+        accent: "#d4af6a",
+    },
+    ProductColor {
+        name: "Camel",
+        hex: "#9a7652",
+        accent: "#e8d2b2",
+    },
+    ProductColor {
+        name: "Forest",
+        hex: "#243b34",
+        accent: "#c9b386",
+    },
+];
+
+const KNIT_COLORS: [ProductColor; 4] = [
+    ProductColor {
+        name: "Oatmeal",
+        hex: "#cfc3b0",
+        accent: "#8d806c",
+    },
+    ProductColor {
+        name: "Coal",
+        hex: "#28272d",
+        accent: "#d4af6a",
+    },
+    ProductColor {
+        name: "Pine",
+        hex: "#26473d",
+        accent: "#d8c9a8",
+    },
+    ProductColor {
+        name: "Oxblood",
+        hex: "#5c222e",
+        accent: "#e6c697",
+    },
+];
+
+pub const CATALOG: [Product; 12] = [
+    Product {
+        id: 1,
+        sku: "LL-TS-01",
+        name: "Heavyweight Boxy T-Shirt",
+        subtitle: "280 GSM Combed Cotton",
+        category: Category::TShirts,
+        kind: GarmentKind::TShirt,
+        price: 48,
+        original_price: Some(62),
+        rating: 4.9,
+        reviews: 412,
+        badge: Some("Bestseller"),
+        description: "Architectural drape meets everyday comfort. Cut from 280 GSM long-staple combed cotton with a reinforced rib collar, dropped shoulders, and double-needle hems that hold their crisp shape wash after wash.",
+        fabric: "100% Organic Long-Staple Cotton • 280 GSM",
+        fit: "Relaxed Boxy Fit • True to size",
+        care: "Machine wash cold inside-out • Lay flat to dry",
+        colors: &TEE_COLORS,
+    },
+    Product {
+        id: 2,
+        sku: "LL-TS-02",
+        name: "Supima Essential Crew Tee",
+        subtitle: "Silky Interlock Knit",
+        category: Category::TShirts,
+        kind: GarmentKind::TShirt,
+        price: 38,
+        original_price: None,
+        rating: 4.8,
+        reviews: 289,
+        badge: Some("Essential"),
+        description: "An ultra-soft wardrobe foundation crafted from lustrous Supima cotton jersey. Breathable, lightweight, and tailored for effortless solo wear or clean layering beneath jackets and overshirts.",
+        fabric: "100% Supima Cotton • 195 GSM",
+        fit: "Tailored Classic Fit",
+        care: "Machine wash cold • Tumble dry low",
+        colors: &TEE_COLORS,
+    },
+    Product {
+        id: 3,
+        sku: "LL-HS-01",
+        name: "Cuban Collar Linen Half-Shirt",
+        subtitle: "European Flax Linen",
+        category: Category::HalfShirts,
+        kind: GarmentKind::HalfShirt,
+        price: 78,
+        original_price: Some(96),
+        rating: 4.9,
+        reviews: 198,
+        badge: Some("New"),
+        description: "Effortless Riviera tailoring in breathable washed European linen. Features an open camp collar, tonal mother-of-pearl buttons, straight hem with side vents, and a relaxed short sleeve.",
+        fabric: "100% Belgian Flax Linen • 165 GSM",
+        fit: "Relaxed Resort Fit",
+        care: "Cold gentle wash • Steam for crisp finish",
+        colors: &SHIRT_COLORS,
+    },
+    Product {
+        id: 4,
+        sku: "LL-HS-02",
+        name: "Textured Knit Half-Sleeve Shirt",
+        subtitle: "Mercerized Cotton Jacquard",
+        category: Category::HalfShirts,
+        kind: GarmentKind::HalfShirt,
+        price: 84,
+        original_price: None,
+        rating: 4.7,
+        reviews: 134,
+        badge: None,
+        description: "Elevated short-sleeve shirting knitted with a subtle open-weave texture. Designed to move seamlessly from sunlit afternoons to evening dinners with refined matte buttons and ribbed trims.",
+        fabric: "88% Mercerized Cotton, 12% Polyamide",
+        fit: "Modern Regular Fit",
+        care: "Hand wash cold or delicate cycle",
+        colors: &SHIRT_COLORS,
+    },
+    Product {
+        id: 5,
+        sku: "LL-FS-01",
+        name: "Oxford Tailored Full-Sleeve Shirt",
+        subtitle: "Crisp Two-Ply Cotton",
+        category: Category::FullShirts,
+        kind: GarmentKind::FullShirt,
+        price: 92,
+        original_price: Some(115),
+        rating: 4.9,
+        reviews: 356,
+        badge: Some("Bestseller"),
+        description: "A timeless full-sleeve dress shirt spun from dense two-ply Oxford cloth. Finished with a softly structured spread collar, curved mitered cuffs, locker loop, and clean single-needle tailoring.",
+        fabric: "100% Two-Ply Oxford Cotton • 155 GSM",
+        fit: "Tailored Slim-Regular Fit",
+        care: "Machine wash warm • Iron lightly damp",
+        colors: &FULL_SHIRT_COLORS,
+    },
+    Product {
+        id: 6,
+        sku: "LL-FS-02",
+        name: "Brushed Poplin Full-Sleeve Shirt",
+        subtitle: "Easy-Care Stretch Twill",
+        category: Category::FullShirts,
+        kind: GarmentKind::FullShirt,
+        price: 88,
+        original_price: None,
+        rating: 4.8,
+        reviews: 171,
+        badge: Some("New"),
+        description: "Wrinkle-resistant full-sleeve elegance with a velvety peach-brushed hand feel. Subtle mechanical stretch ensures unrestricted comfort from morning commutes to late-night events.",
+        fabric: "97% Egyptian Cotton, 3% Elastane",
+        fit: "Sharp Modern Fit",
+        care: "Machine wash cold • Hang dry",
+        colors: &FULL_SHIRT_COLORS,
+    },
+    Product {
+        id: 7,
+        sku: "LL-JN-01",
+        name: "Selvedge Tapered Jeans",
+        subtitle: "13.5 oz Japanese Denim",
+        category: Category::Jeans,
+        kind: GarmentKind::Jeans,
+        price: 128,
+        original_price: Some(158),
+        rating: 4.9,
+        reviews: 512,
+        badge: Some("Bestseller"),
+        description: "Cut from authentic 13.5 oz shuttle-loomed denim with a clean antique-brass button fly, chain-stitched hems, and subtle thigh easing that tapers cleanly down to the ankle.",
+        fabric: "100% Cotton Japanese Selvedge • 13.5 oz",
+        fit: "Mid-Rise Relaxed Taper",
+        care: "Wash sparingly inside-out in cold water",
+        colors: &JEANS_COLORS,
+    },
+    Product {
+        id: 8,
+        sku: "LL-JN-02",
+        name: "Midnight Slim Stretch Jeans",
+        subtitle: "12 oz Comfort Denim",
+        category: Category::Jeans,
+        kind: GarmentKind::Jeans,
+        price: 108,
+        original_price: None,
+        rating: 4.8,
+        reviews: 274,
+        badge: Some("Essential"),
+        description: "Tailored denim engineered for all-day movement. Deep vat-dyed hue resists fading, paired with matte black hardware and five-pocket classic construction.",
+        fabric: "98% Organic Cotton, 2% Elastane • 12 oz",
+        fit: "Mid-Rise Slim Fit",
+        care: "Machine wash cold • Do not bleach",
+        colors: &JEANS_COLORS,
+    },
+    Product {
+        id: 9,
+        sku: "LL-TR-01",
+        name: "Pleated Wide-Leg Trousers",
+        subtitle: "Brushed Cotton Gabardine",
+        category: Category::Trousers,
+        kind: GarmentKind::Trousers,
+        price: 118,
+        original_price: None,
+        rating: 4.8,
+        reviews: 164,
+        badge: Some("New"),
+        description: "Fluid front double pleats create an elongated, effortless silhouette. Crafted in structured yet breathable cotton twill with horn-effect buttons and deep slant pockets.",
+        fabric: "98% Compact Cotton Twill, 2% Elastane",
+        fit: "High-Rise Relaxed Wide Fit",
+        care: "Machine wash cold • Press on low heat",
+        colors: &TROUSER_COLORS,
+    },
+    Product {
+        id: 10,
+        sku: "LL-JK-01",
+        name: "Atelier Cropped Wool Jacket",
+        subtitle: "Minimalist Zip Blouson",
+        category: Category::Jackets,
+        kind: GarmentKind::Jacket,
+        price: 189,
+        original_price: Some(235),
+        rating: 4.9,
+        reviews: 142,
+        badge: Some("Limited"),
+        description: "A refined everyday outerwear piece in brushed Italian wool-blend melton. Detailed with a brushed champagne two-way zipper, pointed collar, welt pockets, and smooth satin lining.",
+        fabric: "70% Virgin Wool, 30% Recycled Polyamide",
+        fit: "Boxy Cropped Fit",
+        care: "Dry clean only",
+        colors: &JACKET_COLORS,
+    },
+    Product {
+        id: 11,
+        sku: "LL-KN-01",
+        name: "Merino Knit Polo Shirt",
+        subtitle: "Extra-Fine 16-Gauge Wool",
+        category: Category::Knitwear,
+        kind: GarmentKind::Polo,
+        price: 96,
+        original_price: None,
+        rating: 4.8,
+        reviews: 203,
+        badge: Some("Essential"),
+        description: "Featherlight extra-fine merino wool spun to a silky matte finish. Features an open Johnny collar, clean tubular cuffs, and natural temperature regulation year-round.",
+        fabric: "100% RWS Extra-Fine Merino Wool",
+        fit: "Tailored Smart-Casual Fit",
+        care: "Hand wash cold • Dry flat",
+        colors: &KNIT_COLORS,
+    },
+    Product {
+        id: 12,
+        sku: "LL-KN-02",
+        name: "Loopback Heavyweight Hoodie",
+        subtitle: "460 GSM French Terry",
+        category: Category::Knitwear,
+        kind: GarmentKind::Hoodie,
+        price: 112,
+        original_price: Some(138),
+        rating: 4.9,
+        reviews: 328,
+        badge: Some("Bestseller"),
+        description: "Plush 460 GSM loopback French terry with a double-lined structured hood, no-drawstring minimalist neckline, concealed kangaroo pocket, and wide ribbed cuffs.",
+        fabric: "100% Organic Cotton French Terry • 460 GSM",
+        fit: "Oversized Drop-Shoulder Fit",
+        care: "Machine wash cold inside-out",
+        colors: &KNIT_COLORS,
+    },
+];
+
+pub fn find_product(id: usize) -> Option<&'static Product> {
+    CATALOG.iter().find(|p| p.id == id)
 }
 
-/// Complete reactive design state shared across Home, Atelier, Runway, and Pattern Lab.
 #[derive(Debug, Clone, PartialEq)]
-pub struct DesignState {
-    pub title: String,
-    pub silhouette: Silhouette,
-    pub fabric: FabricType,
-    pub primary_hex: String,
-    pub accent_hex: String,
-    pub lighting: LightingPreset,
-    pub size: GarmentSize,
-    pub wind_strength: f64,    // 0.0 .. 1.0
-    pub drape_stiffness: f64,  // 0.25 .. 0.98
-    pub pleat_depth: f64,      // 0.0 .. 1.0
-    pub sheen_intensity: f64,  // 0.0 .. 1.0
-    pub particle_density: f64, // 0.0 .. 1.0
-    pub skirt_length: f64,     // 0.55 .. 1.25
-    pub show_wireframe: bool,
-    pub show_mannequin: bool,
-    pub show_seam_allowance: bool,
-    pub runway_auto_wind: bool,
-    pub paused: bool,
+pub struct CartItem {
+    pub product_id: usize,
+    pub size: String,
+    pub color_name: String,
+    pub color_hex: String,
+    pub quantity: u32,
 }
 
-impl Default for DesignState {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CountryInfo {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub currency_code: &'static str,
+    pub currency_symbol: &'static str,
+    pub rate_from_usd: f64,
+    pub states: &'static [&'static str],
+}
+
+pub const COUNTRIES: [CountryInfo; 9] = [
+    CountryInfo {
+        code: "US",
+        name: "United States",
+        currency_code: "USD",
+        currency_symbol: "$",
+        rate_from_usd: 1.0,
+        states: &[
+            "New York",
+            "California",
+            "Texas",
+            "Florida",
+            "Illinois",
+            "Washington",
+            "Massachusetts",
+            "New Jersey",
+            "Georgia",
+            "Colorado",
+        ],
+    },
+    CountryInfo {
+        code: "IN",
+        name: "India",
+        currency_code: "INR",
+        currency_symbol: "₹",
+        rate_from_usd: 84.0,
+        states: &[
+            "Andhra Pradesh",
+            "Arunachal Pradesh",
+            "Assam",
+            "Bihar",
+            "Chhattisgarh",
+            "Delhi (NCT)",
+            "Goa",
+            "Gujarat",
+            "Haryana",
+            "Himachal Pradesh",
+            "Jharkhand",
+            "Karnataka",
+            "Kerala",
+            "Madhya Pradesh",
+            "Maharashtra",
+            "Manipur",
+            "Meghalaya",
+            "Mizoram",
+            "Nagaland",
+            "Odisha",
+            "Punjab",
+            "Rajasthan",
+            "Sikkim",
+            "Tamil Nadu",
+            "Telangana",
+            "Tripura",
+            "Uttar Pradesh",
+            "Uttarakhand",
+            "West Bengal",
+        ],
+    },
+    CountryInfo {
+        code: "GB",
+        name: "United Kingdom",
+        currency_code: "GBP",
+        currency_symbol: "£",
+        rate_from_usd: 0.79,
+        states: &["England", "Scotland", "Wales", "Northern Ireland"],
+    },
+    CountryInfo {
+        code: "FR",
+        name: "France",
+        currency_code: "EUR",
+        currency_symbol: "€",
+        rate_from_usd: 0.92,
+        states: &[
+            "Île-de-France",
+            "Provence-Alpes-Côte d'Azur",
+            "Auvergne-Rhône-Alpes",
+            "Nouvelle-Aquitaine",
+            "Occitanie",
+            "Hauts-de-France",
+            "Brittany",
+        ],
+    },
+    CountryInfo {
+        code: "DE",
+        name: "Germany",
+        currency_code: "EUR",
+        currency_symbol: "€",
+        rate_from_usd: 0.92,
+        states: &[
+            "Berlin",
+            "Bavaria",
+            "Hamburg",
+            "Hesse",
+            "North Rhine-Westphalia",
+            "Baden-Württemberg",
+            "Saxony",
+        ],
+    },
+    CountryInfo {
+        code: "CA",
+        name: "Canada",
+        currency_code: "CAD",
+        currency_symbol: "CA$",
+        rate_from_usd: 1.36,
+        states: &[
+            "Ontario",
+            "Quebec",
+            "British Columbia",
+            "Alberta",
+            "Manitoba",
+            "Nova Scotia",
+        ],
+    },
+    CountryInfo {
+        code: "AU",
+        name: "Australia",
+        currency_code: "AUD",
+        currency_symbol: "A$",
+        rate_from_usd: 1.53,
+        states: &[
+            "New South Wales",
+            "Victoria",
+            "Queensland",
+            "Western Australia",
+            "South Australia",
+            "Tasmania",
+        ],
+    },
+    CountryInfo {
+        code: "AE",
+        name: "United Arab Emirates",
+        currency_code: "AED",
+        currency_symbol: "AED ",
+        rate_from_usd: 3.67,
+        states: &[
+            "Dubai",
+            "Abu Dhabi",
+            "Sharjah",
+            "Ajman",
+            "Ras Al Khaimah",
+            "Fujairah",
+        ],
+    },
+    CountryInfo {
+        code: "JP",
+        name: "Japan",
+        currency_code: "JPY",
+        currency_symbol: "¥",
+        rate_from_usd: 154.0,
+        states: &[
+            "Tokyo", "Osaka", "Kyoto", "Kanagawa", "Aichi", "Hokkaido", "Fukuoka",
+        ],
+    },
+];
+
+pub fn find_country(code: &str) -> &'static CountryInfo {
+    COUNTRIES
+        .iter()
+        .find(|c| c.code.eq_ignore_ascii_case(code))
+        .unwrap_or(&COUNTRIES[0])
+}
+
+fn format_with_commas(n: u64) -> String {
+    let s = n.to_string();
+    let bytes = s.as_bytes();
+    let mut out = String::with_capacity(s.len() + s.len() / 3);
+    for (i, b) in bytes.iter().enumerate() {
+        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(*b as char);
+    }
+    out
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoreState {
+    pub cart: Vec<CartItem>,
+    pub wishlist: Vec<usize>,
+    pub cart_open: bool,
+    pub promo_applied: bool,
+    pub toast: Option<String>,
+    pub last_order_id: Option<String>,
+    pub country_code: String,
+    pub state_name: String,
+    pub region_modal_open: bool,
+}
+
+impl Default for StoreState {
     fn default() -> Self {
         Self {
-            title: "Étoile du Soir".to_string(),
-            silhouette: Silhouette::Ballgown,
-            fabric: FabricType::SilkCharmeuse,
-            primary_hex: "#8e2940".to_string(),
-            accent_hex: "#d4af6a".to_string(),
-            lighting: LightingPreset::ParisianNoir,
-            size: GarmentSize::M,
-            wind_strength: 0.38,
-            drape_stiffness: 0.62,
-            pleat_depth: 0.68,
-            sheen_intensity: 0.88,
-            particle_density: 0.65,
-            skirt_length: 1.0,
-            show_wireframe: false,
-            show_mannequin: true,
-            show_seam_allowance: true,
-            runway_auto_wind: true,
-            paused: false,
+            cart: Vec::new(),
+            wishlist: vec![1, 7],
+            cart_open: false,
+            promo_applied: false,
+            toast: None,
+            last_order_id: None,
+            country_code: "US".to_string(),
+            state_name: "New York".to_string(),
+            region_modal_open: false,
         }
     }
 }
 
-/// Curated lookbook entry rendered lazily with shimmer skeleton & staggered reveal.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LookbookPreset {
-    pub id: usize,
-    pub code: &'static str,
-    pub title: &'static str,
-    pub collection: &'static str,
-    pub description: &'static str,
-    pub silhouette: Silhouette,
-    pub fabric: FabricType,
-    pub primary_hex: &'static str,
-    pub accent_hex: &'static str,
-    pub lighting: LightingPreset,
-    pub pleat_depth: f64,
-    pub wind_strength: f64,
-    pub skirt_length: f64,
+impl StoreState {
+    pub fn country(&self) -> &'static CountryInfo {
+        find_country(&self.country_code)
+    }
+
+    pub fn format_price(&self, usd_amount: u32) -> String {
+        let c = self.country();
+        let converted = (usd_amount as f64 * c.rate_from_usd).round() as u64;
+        format!("{}{}", c.currency_symbol, format_with_commas(converted))
+    }
+
+    pub fn cart_count(&self) -> u32 {
+        self.cart.iter().map(|i| i.quantity).sum()
+    }
+
+    pub fn subtotal(&self) -> u32 {
+        self.cart
+            .iter()
+            .filter_map(|i| find_product(i.product_id).map(|p| p.price * i.quantity))
+            .sum()
+    }
+
+    pub fn discount(&self) -> u32 {
+        if self.promo_applied {
+            (self.subtotal() as f64 * 0.10).round() as u32
+        } else {
+            0
+        }
+    }
+
+    pub fn shipping(&self, express: bool) -> u32 {
+        if self.cart.is_empty() {
+            0
+        } else if express {
+            14
+        } else if self.subtotal().saturating_sub(self.discount()) >= 120 {
+            0
+        } else {
+            9
+        }
+    }
+
+    pub fn total(&self, express: bool) -> u32 {
+        self.subtotal()
+            .saturating_sub(self.discount())
+            .saturating_add(self.shipping(express))
+    }
+
+    pub fn is_wishlisted(&self, product_id: usize) -> bool {
+        self.wishlist.contains(&product_id)
+    }
 }
 
-pub const LOOKBOOK_PRESETS: [LookbookPreset; 8] = [
-    LookbookPreset {
-        id: 0,
-        code: "AW26-01",
-        title: "Velours de Minuit",
-        collection: "Nocturne Capsule",
-        description: "Architectural crushed-velvet ballgown catching champagne rim light across 18 sculpted box pleats.",
-        silhouette: Silhouette::Ballgown,
-        fabric: FabricType::CrushedVelvet,
-        primary_hex: "#8e2940",
-        accent_hex: "#d4af6a",
-        lighting: LightingPreset::CrimsonEditorial,
-        pleat_depth: 0.82,
-        wind_strength: 0.34,
-        skirt_length: 1.08,
-    },
-    LookbookPreset {
-        id: 1,
-        code: "AW26-02",
-        title: "Lumière Liquide",
-        collection: "Soleil Doré",
-        description: "Bias-cut silk charmeuse slip engineered for fluid wave propagation and razor-thin anisotropic sheen.",
-        silhouette: Silhouette::BiasSlip,
-        fabric: FabricType::SilkCharmeuse,
-        primary_hex: "#d4af6a",
-        accent_hex: "#f6f0e6",
-        lighting: LightingPreset::GoldenHour,
-        pleat_depth: 0.42,
-        wind_strength: 0.48,
-        skirt_length: 0.96,
-    },
-    LookbookPreset {
-        id: 2,
-        code: "AW26-03",
-        title: "Cathédrale Bleue",
-        collection: "Hiver Boréal",
-        description: "Sweeping pleated cape crafted in metallic jacquard brocade with crisp architectural tension.",
-        silhouette: Silhouette::PleatedCape,
-        fabric: FabricType::MetallicBrocade,
-        primary_hex: "#1b2847",
-        accent_hex: "#d4af6a",
-        lighting: LightingPreset::IceRunway,
-        pleat_depth: 0.90,
-        wind_strength: 0.62,
-        skirt_length: 1.02,
-    },
-    LookbookPreset {
-        id: 3,
-        code: "AW26-04",
-        title: "Sirène d'Émeraude",
-        collection: "Jardin Secret",
-        description: "Fitted emerald couture sequin silhouette exploding into a shimmering flare train under spotlight.",
-        silhouette: Silhouette::Mermaid,
-        fabric: FabricType::CoutureSequin,
-        primary_hex: "#1c5e50",
-        accent_hex: "#e7c985",
-        lighting: LightingPreset::ParisianNoir,
-        pleat_depth: 0.55,
-        wind_strength: 0.40,
-        skirt_length: 1.12,
-    },
-    LookbookPreset {
-        id: 4,
-        code: "AW26-05",
-        title: "Ivoire Chantilly",
-        collection: "Atelier Blanc",
-        description: "Featherlight translucent Chantilly lace gown layered over a luminous alabaster bodice.",
-        silhouette: Silhouette::Ballgown,
-        fabric: FabricType::ChantillyLace,
-        primary_hex: "#ece2d2",
-        accent_hex: "#d4af6a",
-        lighting: LightingPreset::GoldenHour,
-        pleat_depth: 0.64,
-        wind_strength: 0.56,
-        skirt_length: 1.05,
-    },
-    LookbookPreset {
-        id: 5,
-        code: "AW26-06",
-        title: "Tailleur Obsidienne",
-        collection: "Rue Saint-Honoré",
-        description: "Heavy bouclé tweed A-line coat with structured shoulder pads and brushed brass trim lines.",
-        silhouette: Silhouette::ALineCoat,
-        fabric: FabricType::BoucleTweed,
-        primary_hex: "#232028",
-        accent_hex: "#d4af6a",
-        lighting: LightingPreset::ParisianNoir,
-        pleat_depth: 0.30,
-        wind_strength: 0.22,
-        skirt_length: 0.90,
-    },
-    LookbookPreset {
-        id: 6,
-        code: "AW26-07",
-        title: "Valse de Rose",
-        collection: "Opéra Garnier",
-        description: "Romantic rosewood silk bias gown tuned for ultra-soft drape physics and warm editorial glow.",
-        silhouette: Silhouette::BiasSlip,
-        fabric: FabricType::SilkCharmeuse,
-        primary_hex: "#b86b77",
-        accent_hex: "#f6e7d4",
-        lighting: LightingPreset::CrimsonEditorial,
-        pleat_depth: 0.52,
-        wind_strength: 0.45,
-        skirt_length: 1.00,
-    },
-    LookbookPreset {
-        id: 7,
-        code: "AW26-08",
-        title: "Cuivre Impérial",
-        collection: "Soleil Doré",
-        description: "Sculpted copper-gold atelier blazer with sharp lapel geometry and metallic woven highlight.",
-        silhouette: Silhouette::StructuredBlazer,
-        fabric: FabricType::MetallicBrocade,
-        primary_hex: "#b5693c",
-        accent_hex: "#f0d399",
-        lighting: LightingPreset::GoldenHour,
-        pleat_depth: 0.25,
-        wind_strength: 0.18,
-        skirt_length: 0.72,
-    },
-];
+pub fn add_to_cart(
+    mut store: Signal<StoreState>,
+    product_id: usize,
+    size: String,
+    color_name: String,
+    color_hex: String,
+    open_drawer: bool,
+) {
+    let prod_name = find_product(product_id).map(|p| p.name).unwrap_or("Item");
+    store.with_mut(|s| {
+        if let Some(existing) = s.cart.iter_mut().find(|item| {
+            item.product_id == product_id && item.size == size && item.color_name == color_name
+        }) {
+            existing.quantity += 1;
+        } else {
+            s.cart.push(CartItem {
+                product_id,
+                size: size.clone(),
+                color_name,
+                color_hex,
+                quantity: 1,
+            });
+        }
+        if open_drawer {
+            s.cart_open = true;
+        }
+        s.toast = Some(format!("Added {prod_name} ({size}) to bag"));
+    });
+}
 
-pub fn apply_preset(state: &mut Signal<DesignState>, preset: &LookbookPreset) {
-    let (stiffness, _, sheen) = preset.fabric.physics_defaults();
-    state.with_mut(|s| {
-        s.title = preset.title.to_string();
-        s.silhouette = preset.silhouette;
-        s.fabric = preset.fabric;
-        s.primary_hex = preset.primary_hex.to_string();
-        s.accent_hex = preset.accent_hex.to_string();
-        s.lighting = preset.lighting;
-        s.pleat_depth = preset.pleat_depth;
-        s.wind_strength = preset.wind_strength;
-        s.skirt_length = preset.skirt_length;
-        s.drape_stiffness = stiffness;
-        s.sheen_intensity = sheen;
+pub fn toggle_wishlist(mut store: Signal<StoreState>, product_id: usize) {
+    let prod_name = find_product(product_id).map(|p| p.name).unwrap_or("Item");
+    store.with_mut(|s| {
+        if let Some(pos) = s.wishlist.iter().position(|&id| id == product_id) {
+            s.wishlist.remove(pos);
+            s.toast = Some(format!("Removed {prod_name} from wishlist"));
+        } else {
+            s.wishlist.push(product_id);
+            s.toast = Some(format!("Saved {prod_name} to wishlist"));
+        }
     });
 }

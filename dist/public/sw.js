@@ -21,6 +21,20 @@ const OFFLINE_HTML=`<!DOCTYPE html>
       --btn-fg: #0b0a0c;
       --glow: rgba(212, 175, 106, 0.18);
     }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8f5ef;
+        --surface: rgba(255, 253, 249, 0.92);
+        --text: #171419;
+        --muted: rgba(23, 20, 25, 0.65);
+        --accent: #a67c2e;
+        --accent-bright: #8a641d;
+        --accent-soft: rgba(166, 124, 46, 0.12);
+        --border: rgba(166, 124, 46, 0.28);
+        --cube-face: #131116;
+        --glow: rgba(212, 175, 106, 0.22);
+      }
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; min-height: 100dvh; background: var(--bg); color: var(--text);
@@ -111,8 +125,14 @@ const OFFLINE_HTML=`<!DOCTYPE html>
         <div class="cube-3d">
           <div class="face face-front">
             <svg class="cube-logo" viewBox="0 0 100 100" fill="none">
-              <circle cx="50" cy="50" r="42" stroke="currentColor" stroke-width="2" stroke-opacity="0.7" />
-              <text x="50" y="60" text-anchor="middle" fill="currentColor" font-family="Georgia, Didot, serif" font-size="30" letter-spacing="2">LL</text>
+              <defs>
+                <linearGradient id="off-ll-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f5de8e"/>
+                  <stop offset="50%" stop-color="#d4a644"/>
+                  <stop offset="100%" stop-color="#f9e9a8"/>
+                </linearGradient>
+              </defs>
+              <path d="M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z" fill="url(#off-ll-gold)"/>
             </svg>
           </div>
           <div class="face face-back">

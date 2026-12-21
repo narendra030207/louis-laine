@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="apple-touch-icon" type="image/png" href="/icon-192.png">
     <meta name="referrer" content="no-referrer">
 
@@ -19,7 +19,200 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="application-name" content="LOUIS LAINE">
 
-    <title>LOUIS LAINE — Haute Couture Atelier</title>
+    <title>LOUIS LAINE — Ready-to-Wear Fashion</title>
+
+    <!-- Google Identity Services & Supabase JS SDK for Continue with Google -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async defer></script>
+    <script>
+      (function() {
+        window.__LOUIS_GOOGLE_CLIENT_ID = "567971320088-4pj8n1r94hj7t453o17r6i31opm3h5he.apps.googleusercontent.com";
+        // Optional: Set your Supabase project credentials to route Google & Email auth through Supabase directly.
+        window.__LOUIS_SUPABASE_URL = "";
+        window.__LOUIS_SUPABASE_ANON_KEY = "";
+
+        window.__louisSaveSession = function(user) {
+          try {
+            if (!user || !user.email) return;
+            localStorage.setItem('louis_user_email', user.email);
+            localStorage.setItem('louis_user_name', user.name || user.email.split('@')[0]);
+            localStorage.setItem('louis_user_provider', user.provider || 'google');
+            if (user.picture) {
+              localStorage.setItem('louis_user_picture', user.picture);
+            } else {
+              localStorage.removeItem('louis_user_picture');
+            }
+          } catch(_) {}
+          window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: user }));
+        };
+
+        window.__louisClearSession = async function() {
+          try {
+            if (window.supabaseClient) {
+              await window.supabaseClient.auth.signOut();
+            }
+          } catch(_) {}
+          try {
+            localStorage.removeItem('louis_user_name');
+            localStorage.removeItem('louis_user_email');
+            localStorage.removeItem('louis_user_provider');
+            localStorage.removeItem('louis_user_picture');
+            localStorage.removeItem('louis_access_token');
+          } catch(_) {}
+          window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: null }));
+        };
+
+        window.__louisInitSupabase = function() {
+          if (window.supabaseClient) return window.supabaseClient;
+          if (
+            window.supabase &&
+            window.__LOUIS_SUPABASE_URL &&
+            window.__LOUIS_SUPABASE_ANON_KEY
+          ) {
+            window.supabaseClient = window.supabase.createClient(
+              window.__LOUIS_SUPABASE_URL,
+              window.__LOUIS_SUPABASE_ANON_KEY
+            );
+            return window.supabaseClient;
+          }
+          return null;
+        };
+
+        // Handle Supabase OAuth redirect callback (#access_token=... or ?code=...) on load
+        window.addEventListener('load', async function() {
+          const client = window.__louisInitSupabase();
+          if (!client) return;
+          try {
+            const { data } = await client.auth.getUser();
+            const user = data && data.user;
+            if (user && user.email) {
+              const meta = user.user_metadata || {};
+              window.__louisSaveSession({
+                email: user.email,
+                name: meta.full_name || meta.name || user.email.split('@')[0],
+                picture: meta.avatar_url || meta.picture || '',
+                provider: 'google'
+              });
+              if (window.location.hash && window.location.hash.includes('access_token')) {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+              }
+            }
+          } catch(_) {}
+        });
+
+        // Primary Continue with Google trigger called from Dioxus AuthFormBody
+        window.triggerGoogleOAuth = function() {
+          return new Promise(async function(resolve, reject) {
+            try {
+              const client = window.__louisInitSupabase();
+              // 1. If Supabase credentials are configured, use Supabase Google OAuth redirect flow
+              if (client) {
+                const { error } = await client.auth.signInWithOAuth({
+                  provider: 'google',
+                  options: {
+                    redirectTo: window.location.origin + '/',
+                    scopes: 'openid email profile',
+                    queryParams: {
+                      access_type: 'offline',
+                      prompt: 'select_account'
+                    }
+                  }
+                });
+                if (error) {
+                  reject(error.message || 'Supabase Google Sign-In failed');
+                  return;
+                }
+                resolve({ mode: 'redirect' });
+                return;
+              }
+
+              // 2. Direct Google Identity Services OAuth2 popup using your Google Client ID
+              if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+                const tokenClient = window.google.accounts.oauth2.initTokenClient({
+                  client_id: window.__LOUIS_GOOGLE_CLIENT_ID,
+                  scope: 'openid email profile',
+                  prompt: 'select_account',
+                  callback: async function(resp) {
+                    if (resp.error) {
+                      reject(resp.error_description || resp.error || 'Google Sign-In cancelled');
+                      return;
+                    }
+                    try {
+                      if (resp.access_token) {
+                        localStorage.setItem('louis_access_token', resp.access_token);
+                      }
+                      const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                        headers: { Authorization: 'Bearer ' + resp.access_token }
+                      });
+                      const profile = await profileRes.json();
+                      if (!profile || !profile.email) {
+                        reject('Could not read Google account profile.');
+                        return;
+                      }
+                      const user = {
+                        name: profile.name || profile.given_name || profile.email.split('@')[0],
+                        email: profile.email,
+                        picture: profile.picture || '',
+                        provider: 'google'
+                      };
+                      window.__louisSaveSession(user);
+                      resolve({ mode: 'popup', user: user });
+                    } catch (err) {
+                      reject('Failed to fetch Google profile.');
+                    }
+                  },
+                  error_callback: function(err) {
+                    reject((err && err.message) || 'Google popup was closed or blocked.');
+                  }
+                });
+                tokenClient.requestAccessToken();
+                return;
+              }
+
+              // 3. Fallback OAuth redirect directly to Google if GIS script hasn't loaded yet
+              const redirectUri = encodeURIComponent(window.location.origin + '/login');
+              const scope = encodeURIComponent('openid email profile');
+              const clientId = encodeURIComponent(window.__LOUIS_GOOGLE_CLIENT_ID);
+              window.location.href =
+                'https://accounts.google.com/o/oauth2/v2/auth?response_type=token' +
+                '&client_id=' + clientId +
+                '&redirect_uri=' + redirectUri +
+                '&scope=' + scope +
+                '&prompt=select_account';
+              resolve({ mode: 'redirect' });
+            } catch (e) {
+              reject(String(e));
+            }
+          });
+        };
+
+        // Handle direct Google OAuth implicit callback (#access_token=...) if redirect fallback was used
+        if (window.location.hash && window.location.hash.includes('access_token=')) {
+          try {
+            const params = new URLSearchParams(window.location.hash.substring(1));
+            const tok = params.get('access_token');
+            if (tok && !window.__LOUIS_SUPABASE_URL) {
+              fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: 'Bearer ' + tok }
+              })
+                .then(function(r) { return r.json(); })
+                .then(function(profile) {
+                  if (profile && profile.email) {
+                    window.__louisSaveSession({
+                      name: profile.name || profile.email.split('@')[0],
+                      email: profile.email,
+                      picture: profile.picture || '',
+                      provider: 'google'
+                    });
+                    history.replaceState(null, '', window.location.pathname + window.location.search);
+                  }
+                })
+                .catch(function() {});
+            }
+          } catch(_) {}
+        }
+      })();
+    </script>
 
     <!-- Online-First PWA Lifecycle (matches AirlogCloud & Home) -->
     <script>
@@ -238,15 +431,38 @@
         50% { transform: translateX(0) scaleX(0.5); }
         100% { transform: translateX(100%) scaleX(0.2); }
       }
+
+      @media (prefers-color-scheme: light) {
+        body, html {
+          background-color: #f8f5ef;
+          color: #171419;
+        }
+        #preloader {
+          background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1ece2 72%);
+        }
+        .preloader-wordmark {
+          color: #171419;
+        }
+        .md3-progress {
+          background-color: rgba(166, 124, 46, 0.2);
+        }
+      }
     </style>
   </head>
   <body>
     <!-- MODERN SPLASH PRELOADER -->
     <div id="preloader" aria-label="Loading LOUIS LAINE">
       <svg class="preloader-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-        <circle cx="50" cy="50" r="44" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.72" />
-        <circle cx="50" cy="50" r="37" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.32" stroke-dasharray="3 4" />
-        <text x="50" y="59" text-anchor="middle" fill="currentColor" font-family="Georgia, Didot, serif" font-size="30" letter-spacing="2">LL</text>
+        <defs>
+          <linearGradient id="pre-ll-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f5de8e"/>
+            <stop offset="28%" stop-color="#d4a644"/>
+            <stop offset="55%" stop-color="#f9e9a8"/>
+            <stop offset="80%" stop-color="#c99635"/>
+            <stop offset="100%" stop-color="#e8c462"/>
+          </linearGradient>
+        </defs>
+        <path d="M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z" fill="url(#pre-ll-gold)"/>
       </svg>
       <div class="preloader-wordmark">LOUIS LAINE</div>
       <div class="md3-progress"></div>
