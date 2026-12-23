@@ -1,0 +1,222 @@
+use dioxus::prelude::*;
+
+use crate::components::auth_prompt::{AuthModalSignal, AuthUserSignal};
+use crate::components::state::{find_country, StoreState};
+use crate::Route;
+
+/// Luxury Account & Profile page (`/profile`) — uses the popup for sign-in (no separate `/login` page).
+#[component]
+pub fn Profile() -> Element {
+    let mut store = use_context::<Signal<StoreState>>();
+    let mut auth_modal = use_context::<AuthModalSignal>();
+    let mut auth_user = use_context::<AuthUserSignal>();
+    let mut avatar_failed = use_signal(|| false);
+
+    let user_opt = auth_user.0();
+    let active_picture = user_opt.as_ref().and_then(|u| u.picture.clone());
+    use_effect(move || {
+        let _ = &active_picture;
+        avatar_failed.set(false);
+    });
+    let country = find_country(&store().country_code);
+    let bag_count = store().cart_count();
+    let wish_count = store().wishlist.len();
+
+    rsx! {
+        main { class: "profile-page",
+            // Profile Hero Card
+            section { class: "profile-hero-card",
+                if let Some(user) = user_opt.clone() {
+                    div { class: "profile-identity",
+                        if let Some(pic) = user.picture.clone().filter(|p| !p.trim().is_empty() && !avatar_failed()) {
+                            img {
+                                src: "{pic}",
+                                alt: "{user.name}",
+                                referrerpolicy: "no-referrer",
+                                class: "profile-avatar profile-avatar-img",
+                                onerror: move |_| avatar_failed.set(true),
+                            }
+                        } else {
+                            div { class: "profile-avatar", "{user.initials()}" }
+                        }
+                        div { class: "profile-meta",
+                            span { class: "profile-provider-badge",
+                                if user.provider == "google" { "Google Account" } else { "Atelier Member" }
+                            }
+                            h1 { class: "profile-name", "{user.name}" }
+                            p { class: "profile-email", "{user.email}" }
+                        }
+                    }
+                    button {
+                        r#type: "button",
+                        class: "btn-ghost profile-signout-btn",
+                        onclick: move |_| {
+                            let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
+                            auth_user.0.set(None);
+                        },
+                        "Sign Out"
+                    }
+                } else {
+                    div { class: "profile-identity",
+                        div { class: "profile-avatar",
+                            svg {
+                                width: "28",
+                                height: "28",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.8",
+                                stroke_linecap: "round",
+                                stroke_linejoin: "round",
+                                path { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }
+                                circle { cx: "12", cy: "7", r: "4" }
+                            }
+                        }
+                        div { class: "profile-meta",
+                            h1 { class: "profile-name", "Welcome to LOUIS LAINE" }
+                            p { class: "profile-email", "Sign in to sync your saved wishlist, orders, and preferences." }
+                        }
+                    }
+                    button {
+                        r#type: "button",
+                        class: "btn-gold profile-signin-btn",
+                        onclick: move |_| auth_modal.0.set(true),
+                        "Sign In / Create Account"
+                    }
+                }
+            }
+
+            // Quick Stats Row
+            section { class: "profile-stats-grid",
+                Link { to: Route::Wishlist {}, class: "profile-stat-card",
+                    span { class: "profile-stat-val", "{wish_count}" }
+                    span { class: "profile-stat-lbl", "Saved Wishlist" }
+                }
+                button {
+                    r#type: "button",
+                    class: "profile-stat-card",
+                    onclick: move |_| store.with_mut(|s| s.cart_open = true),
+                    span { class: "profile-stat-val", "{bag_count}" }
+                    span { class: "profile-stat-lbl", "Shopping Bag" }
+                }
+                button {
+                    r#type: "button",
+                    class: "profile-stat-card",
+                    onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
+                    span { class: "profile-stat-val", "{country.code}" }
+                    span { class: "profile-stat-lbl", "{country.currency_code} • Change" }
+                }
+            }
+
+            // Navigation List
+            section { class: "profile-menu-card",
+                h2 { class: "profile-menu-heading", "Account & Support" }
+
+                Link { to: Route::Shop {}, class: "profile-menu-row",
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            rect { x: "3", y: "3", width: "7", height: "7", rx: "1.5" }
+                            rect { x: "14", y: "3", width: "7", height: "7", rx: "1.5" }
+                            rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
+                            rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
+                        }
+                        span { "Browse Collection" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+
+                Link { to: Route::Wishlist {}, class: "profile-menu-row",
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
+                        }
+                        span { "Saved Wishlist" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+
+                Link { to: Route::Contact {}, class: "profile-menu-row",
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            path { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" }
+                        }
+                        span { "Contact Concierge" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+
+                button {
+                    r#type: "button",
+                    class: "profile-menu-row",
+                    onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            circle { cx: "12", cy: "12", r: "10" }
+                            line { x1: "2", y1: "12", x2: "22", y2: "12" }
+                            path { d: "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" }
+                        }
+                        span { "Country & Currency ({country.name} • {country.currency_code})" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+
+                Link { to: Route::PrivacyPolicy {}, class: "profile-menu-row",
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            path { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }
+                        }
+                        span { "Privacy Policy" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+
+                Link { to: Route::Terms {}, class: "profile-menu-row",
+                    div { class: "profile-menu-left",
+                        svg {
+                            width: "19",
+                            height: "19",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.8",
+                            path { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }
+                            polyline { points: "14 2 14 8 20 8" }
+                        }
+                        span { "Terms & Conditions" }
+                    }
+                    span { class: "profile-chevron", "›" }
+                }
+            }
+        }
+    }
+}

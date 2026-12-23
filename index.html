@@ -171,7 +171,7 @@
               }
 
               // 3. Fallback OAuth redirect directly to Google if GIS script hasn't loaded yet
-              const redirectUri = encodeURIComponent(window.location.origin + '/login');
+              const redirectUri = encodeURIComponent(window.location.origin + '/');
               const scope = encodeURIComponent('openid email profile');
               const clientId = encodeURIComponent(window.__LOUIS_GOOGLE_CLIENT_ID);
               window.location.href =
@@ -487,7 +487,6 @@
         </defs>
         <path d="M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z" fill="url(#pre-ll-gold)"/>
       </svg>
-      <div class="preloader-wordmark">LOUIS LAINE</div>
       <div class="md3-progress"></div>
     </div>
 

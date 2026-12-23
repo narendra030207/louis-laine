@@ -98,11 +98,6 @@ fn ShopContent(initial_slug: String) -> Element {
             class: "shop-page",
             onclick: move |_| sort_open.set(false),
             header { class: "shop-header",
-                div {
-                    div { class: "section-eyebrow", "LOUIS LAINE • Ready-to-Wear" }
-                    h1 { class: "section-title", "{cat.label()}" }
-                }
-
                 div { class: "shop-controls",
                     form {
                         class: "shop-search-wrap",
@@ -159,8 +154,8 @@ fn ShopContent(initial_slug: String) -> Element {
                     }
 
                     div {
-                        class: "md3-select-field",
-                        style: "margin-top: 0; min-width: 210px;",
+                        class: "md3-select-field shop-sort-field",
+                        style: "margin-top: 0;",
                         onclick: move |e| e.stop_propagation(),
 
                         span {

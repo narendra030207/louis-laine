@@ -7,6 +7,7 @@ pub mod home;
 pub mod privacy_policy;
 pub mod product_card;
 pub mod product_detail;
+pub mod profile;
 pub mod region_modal;
 pub mod shop;
 pub mod state;

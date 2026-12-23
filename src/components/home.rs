@@ -82,7 +82,17 @@ pub fn Home() -> Element {
                         div { class: "hero-metric-val", "30-Day" }
                         div { class: "hero-metric-lbl", "Effortless Returns" }
                     }
-                    div {
+                    a {
+                        href: "https://play.google.com/store/apps/details?id=com.louislaine",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        style: "text-decoration: none; color: inherit; cursor: pointer;",
+                        onclick: move |e| {
+                            if !cfg!(target_arch = "wasm32") {
+                                e.prevent_default();
+                                let _ = document::eval("if (typeof window.__louisOpenExternalUrl === 'function') { window.__louisOpenExternalUrl('https://play.google.com/store/apps/details?id=com.louislaine'); }");
+                            }
+                        },
                         div {
                             class: "hero-metric-val",
                             style: "display: inline-flex; align-items: center; gap: 5px;",
@@ -257,103 +267,6 @@ pub fn Home() -> Element {
                         key: "new-{product.id}",
                         product,
                         index: idx,
-                    }
-                }
-            }
-        }
-
-        // Verified Client Ratings & Reviews Section
-        section { class: "section-wrap ratings-section",
-            div { class: "section-header",
-                div {
-                    div { class: "section-eyebrow", "Client Voices" }
-                    h2 { class: "section-title", "Verified Ratings & Reviews" }
-                }
-                span { class: "ratings-total-pill", "Based on 1,240+ Verified Orders" }
-            }
-
-            div { class: "ratings-overview",
-                div { class: "ratings-score-block",
-                    div { class: "ratings-big-score", "4.5" }
-                    div { class: "ratings-stars-row",
-                        for _ in 0..4 {
-                            svg {
-                                width: "18",
-                                height: "18",
-                                view_box: "0 0 24 24",
-                                fill: "currentColor",
-                                path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
-                            }
-                        }
-                        svg {
-                            width: "18",
-                            height: "18",
-                            view_box: "0 0 24 24",
-                            fill: "currentColor",
-                            style: "opacity: 0.45;",
-                            path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
-                        }
-                    }
-                    div { class: "ratings-score-sub", "Out of 5.0 Stars" }
-                }
-
-                div { class: "ratings-bars",
-                    for (label, pct) in [("5", 72), ("4", 18), ("3", 6), ("2", 3), ("1", 1)] {
-                        div { class: "ratings-bar-row",
-                            span { class: "ratings-bar-label", "{label}★" }
-                            div { class: "ratings-bar-track",
-                                div {
-                                    class: "ratings-bar-fill",
-                                    style: "width: {pct}%;",
-                                }
-                            }
-                            span { class: "ratings-bar-pct", "{pct}%" }
-                        }
-                    }
-                }
-            }
-
-            div { class: "reviews-grid",
-                for (author, city, item, quote) in [
-                    (
-                        "Aarav Mehta",
-                        "New Delhi",
-                        "Atelier Cropped Wool Jacket",
-                        "Impeccable drape and weight. The brushed wool finish feels genuinely bespoke straight out of the garment box.",
-                    ),
-                    (
-                        "Ananya Sharma",
-                        "Mumbai",
-                        "Oxford Tailored Full-Sleeve Shirt",
-                        "Crisp collar roll and zero transparency. Easily the sharpest everyday Oxford shirt in my wardrobe.",
-                    ),
-                    (
-                        "Rohan Kapoor",
-                        "Bengaluru",
-                        "Heavyweight Boxy T-Shirt",
-                        "Dense 280 GSM cotton that holds its boxy silhouette wash after wash. Fast, complimentary delivery too.",
-                    ),
-                ] {
-                    article { class: "review-card",
-                        div { class: "review-card-top",
-                            div { class: "review-stars",
-                                for _ in 0..5 {
-                                    svg {
-                                        width: "13",
-                                        height: "13",
-                                        view_box: "0 0 24 24",
-                                        fill: "currentColor",
-                                        path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
-                                    }
-                                }
-                            }
-                            span { class: "review-verified", "Verified Buyer" }
-                        }
-                        p { class: "review-quote", "\"{quote}\"" }
-                        div { class: "review-meta",
-                            span { class: "review-author", "{author} • {city}" }
-                            span { class: "review-item", "{item}" }
-                        }
                     }
                 }
             }

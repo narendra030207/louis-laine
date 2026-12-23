@@ -43,8 +43,9 @@ fn persist_user_js(user: &AuthUser) -> String {
     let name = user.name.replace('\'', "");
     let email = user.email.replace('\'', "");
     let provider = user.provider.replace('\'', "");
+    let picture = user.picture.as_deref().unwrap_or("").replace('\'', "");
     format!(
-        "try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); }} catch(_) {{}}"
+        "try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); if ('{picture}') {{ localStorage.setItem('louis_user_picture', '{picture}'); }} else {{ localStorage.removeItem('louis_user_picture'); }} window.dispatchEvent(new CustomEvent('louis-auth-changed')); }} catch(_) {{}}"
     )
 }
 
@@ -83,20 +84,21 @@ pub fn AuthFormBody(
                             return 'err\n' + String(e);
                         }
                     }
-                    // Mobile WebView does not load index.html: open Google OAuth in the external system browser
-                    // (Google blocks embedded WebViews with 403 disallowed_useragent per OAuth 2.0 policy).
-                    if (typeof window.__louisOpenExternalUrl === 'function') {
-                        const cid = '567971320088-4pj8n1r94hj7t453o17r6i31opm3h5he.apps.googleusercontent.com';
-                        const redir = encodeURIComponent('https://louis-laine.vercel.app/');
-                        const oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=token'
-                            + '&client_id=' + encodeURIComponent(cid)
-                            + '&redirect_uri=' + redir
-                            + '&scope=' + encodeURIComponent('openid email profile')
-                            + '&prompt=select_account';
-                        window.__louisOpenExternalUrl(oauthUrl);
-                        return 'redirect';
+                    // Native Android Google Sign-In hook (if configured via Credential Manager)
+                    if (typeof window.__louisNativeGoogleSignIn === 'function') {
+                        try {
+                            const res = await window.__louisNativeGoogleSignIn();
+                            if (res && res.email) {
+                                return 'popup\n' + (res.email || '') + '\n' + (res.name || '') + '\n' + (res.picture || '');
+                            }
+                            return 'err\nGoogle Sign-In was cancelled.';
+                        } catch(e) {
+                            return 'err\n' + String(e);
+                        }
                     }
-                    return 'err\nGoogle Sign-In requires the web app or native Android Credential Manager. Please sign in with Email below.';
+                    // Mobile WebView does not load index.html and Google blocks embedded WebViews
+                    // (403 disallowed_useragent) and unregistered redirect URIs (400 redirect_uri_mismatch).
+                    return 'err\nGoogle Sign-In on Android requires configuring an Android OAuth client (package com.louislaine) in Google Cloud Console. Please sign in with Email below for now.';
                 })();
             "#;
             if let Ok(res) = document::eval(js).await {
@@ -529,11 +531,12 @@ pub fn AuthPrompt() -> Element {
 
                 if let Some(user) = auth_user.0() {
                     div { class: "auth-signed-in-panel", style: "display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 8px 6px; gap: 12px;",
-                        if let Some(pic) = user.picture.clone() {
+                        if let Some(pic) = user.picture.clone().filter(|p| !p.trim().is_empty()) {
                             img {
                                 src: "{pic}",
                                 alt: "{user.name}",
-                                style: "width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold);",
+                                referrerpolicy: "no-referrer",
+                                style: "width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--gold);",
                             }
                         } else {
                             div {

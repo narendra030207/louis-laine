@@ -9,6 +9,7 @@ use components::contacts::Contact;
 use components::home::Home;
 use components::privacy_policy::PrivacyPolicy;
 use components::product_detail::ProductDetail;
+use components::profile::Profile;
 use components::region_modal::RegionModal;
 use components::shop::{Shop, ShopCategory};
 use components::state::{find_country, StoreState};
@@ -37,6 +38,8 @@ pub enum Route {
     Terms {},
     #[route("/contacts")]
     Contact {},
+    #[route("/profile")]
+    Profile {},
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -281,7 +284,6 @@ fn App() -> Element {
         document::Stylesheet { rel: "stylesheet", href: TAILWIND_CSS }
         div { id: "ll-mobile-splash",
             div { style: "font-size: 38px; letter-spacing: 0.14em; font-weight: 600;", "LL" }
-            div { style: "margin-top: 8px; font-size: 11px; letter-spacing: 0.34em; opacity: 0.8;", "LOUIS LAINE" }
         }
         div { class: "app-shell",
             Router::<Route> {}
@@ -324,6 +326,7 @@ fn Navbar() -> Element {
 
     let is_home = current_route == Route::Home {};
     let is_wish = current_route == Route::Wishlist {};
+    let is_profile = current_route == Route::Profile {};
     let is_shop_active = matches!(
         current_route,
         Route::Shop {} | Route::ShopCategory { .. } | Route::ProductDetail { .. }
@@ -353,7 +356,7 @@ fn Navbar() -> Element {
 
     rsx! {
         header { class: "ll-nav",
-            Link { to: Route::Home {}, class: "ll-brand",
+            div { class: "ll-brand", style: "cursor: default;",
                 div { class: "ll-brand-mark",
                     svg {
                         view_box: "0 0 100 100",
@@ -511,33 +514,85 @@ fn Navbar() -> Element {
         RegionModal {}
         AuthPrompt {}
 
-        // Mobile/tablet sub-navbar that scrolls with the page (hidden on desktop & legal pages)
+        Outlet::<Route> {}
+
+        // Modern fixed bottom navigation bar for mobile & tablet (hidden on desktop & legal pages)
         if !is_legal_page {
-            div { class: "ll-mobile-subnav",
-                nav { class: "ll-nav-links",
-                    Link {
-                        to: Route::Home {},
-                        class: if is_home { "ll-nav-link active" } else { "ll-nav-link" },
-                        "Home"
+            nav { class: "ll-bottom-nav", aria_label: "Primary navigation",
+                Link {
+                    to: Route::Home {},
+                    class: if is_home { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_home { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1V9.5z" }
                     }
-                    Link {
-                        to: Route::Shop {},
-                        class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
-                        "Shop"
+                    span { class: "ll-bottom-label", "Home" }
+                }
+                Link {
+                    to: Route::Shop {},
+                    class: if is_shop_active { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_shop_active { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        rect { x: "3", y: "3", width: "7", height: "7", rx: "1.5" }
+                        rect { x: "14", y: "3", width: "7", height: "7", rx: "1.5" }
+                        rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
+                        rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
                     }
-                    Link {
-                        to: Route::Wishlist {},
-                        class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
+                    span { class: "ll-bottom-label", "Shop" }
+                }
+                Link {
+                    to: Route::Wishlist {},
+                    class: if is_wish { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    div { class: "ll-bottom-icon-wrap",
+                        svg {
+                            width: "21",
+                            height: "21",
+                            view_box: "0 0 24 24",
+                            fill: if is_wish { "currentColor" } else { "none" },
+                            stroke: "currentColor",
+                            stroke_width: "1.9",
+                            stroke_linecap: "round",
+                            stroke_linejoin: "round",
+                            path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
+                        }
                         if wish_count > 0 {
-                            "Wishlist ({wish_count})"
-                        } else {
-                            "Wishlist"
+                            span { class: "ll-bottom-badge", "{wish_count}" }
                         }
                     }
+                    span { class: "ll-bottom-label", "Wishlist" }
+                }
+                Link {
+                    to: Route::Profile {},
+                    class: if is_profile { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_profile { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }
+                        circle { cx: "12", cy: "7", r: "4" }
+                    }
+                    span { class: "ll-bottom-label", "Account" }
                 }
             }
         }
-
-        Outlet::<Route> {}
     }
 }
