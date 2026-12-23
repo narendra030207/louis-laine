@@ -2,6 +2,7 @@ mod components;
 
 use dioxus::prelude::*;
 
+use components::account::Account;
 use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
 use components::cart_drawer::CartDrawer;
 use components::category::{CategoryFilter, CategoryPage};
@@ -11,7 +12,6 @@ use components::custom::{Custom, CustomStyleState};
 use components::home::Home;
 use components::privacy_policy::PrivacyPolicy;
 use components::product_detail::ProductDetail;
-use components::profile::Profile;
 use components::region_modal::RegionModal;
 use components::state::{find_country, StoreState};
 use components::terms::Terms;
@@ -41,8 +41,8 @@ pub enum Route {
     Terms {},
     #[route("/contacts")]
     Contact {},
-    #[route("/profile")]
-    Profile {},
+    #[route("/account")]
+    Account {},
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -330,7 +330,7 @@ fn Navbar() -> Element {
     let is_home = current_route == Route::Home {};
     let is_wish = current_route == Route::Wishlist {};
     let is_custom = current_route == Route::Custom {};
-    let is_profile = current_route == Route::Profile {};
+    let is_account = current_route == Route::Account {};
     let is_category_active = matches!(
         current_route,
         Route::CategoryPage {} | Route::CategoryFilter { .. } | Route::ProductDetail { .. }
@@ -401,18 +401,18 @@ fn Navbar() -> Element {
                         "Home"
                     }
                     Link {
-                        to: Route::Custom {},
-                        class: if is_custom { "ll-nav-link active" } else { "ll-nav-link" },
-                        "Custom"
-                    }
-                    Link {
                         to: Route::CategoryPage {},
                         class: if is_category_active { "ll-nav-link active" } else { "ll-nav-link" },
                         "Category"
                     }
                     Link {
-                        to: Route::Profile {},
-                        class: if is_profile { "ll-nav-link active" } else { "ll-nav-link" },
+                        to: Route::Custom {},
+                        class: if is_custom { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Custom"
+                    }
+                    Link {
+                        to: Route::Account {},
+                        class: if is_account { "ll-nav-link active" } else { "ll-nav-link" },
                         "Account"
                     }
                 }
@@ -524,22 +524,6 @@ fn Navbar() -> Element {
                     span { class: "ll-bottom-label", "Home" }
                 }
                 Link {
-                    to: Route::Custom {},
-                    class: if is_custom { "ll-bottom-item active" } else { "ll-bottom-item" },
-                    svg {
-                        width: "21",
-                        height: "21",
-                        view_box: "0 0 24 24",
-                        fill: if is_custom { "currentColor" } else { "none" },
-                        stroke: "currentColor",
-                        stroke_width: "1.9",
-                        stroke_linecap: "round",
-                        stroke_linejoin: "round",
-                        path { d: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" }
-                    }
-                    span { class: "ll-bottom-label", "Custom" }
-                }
-                Link {
                     to: Route::CategoryPage {},
                     class: if is_category_active { "ll-bottom-item active" } else { "ll-bottom-item" },
                     svg {
@@ -559,13 +543,29 @@ fn Navbar() -> Element {
                     span { class: "ll-bottom-label", "Category" }
                 }
                 Link {
-                    to: Route::Profile {},
-                    class: if is_profile { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    to: Route::Custom {},
+                    class: if is_custom { "ll-bottom-item active" } else { "ll-bottom-item" },
                     svg {
                         width: "21",
                         height: "21",
                         view_box: "0 0 24 24",
-                        fill: if is_profile { "currentColor" } else { "none" },
+                        fill: if is_custom { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" }
+                    }
+                    span { class: "ll-bottom-label", "Custom" }
+                }
+                Link {
+                    to: Route::Account {},
+                    class: if is_account { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_account { "currentColor" } else { "none" },
                         stroke: "currentColor",
                         stroke_width: "1.9",
                         stroke_linecap: "round",

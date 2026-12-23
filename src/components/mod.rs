@@ -1,3 +1,4 @@
+pub mod account;
 pub mod auth_prompt;
 pub mod cart_drawer;
 pub mod category;
@@ -9,7 +10,6 @@ pub mod home;
 pub mod privacy_policy;
 pub mod product_card;
 pub mod product_detail;
-pub mod profile;
 pub mod region_modal;
 pub mod state;
 pub mod terms;

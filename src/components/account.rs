@@ -1,16 +1,17 @@
 use dioxus::prelude::*;
 
-use crate::components::auth_prompt::{AuthModalSignal, AuthUserSignal};
+use crate::components::auth_prompt::{clear_user_session, AuthModalSignal, AuthUserSignal};
 use crate::components::state::{find_country, StoreState};
 use crate::Route;
 
-/// Modern Material 3 Account & Profile hub (`/profile`) matching LOUIS LAINE's MD3 surface language.
+/// Modern Material 3 Account & Profile hub (`/account`) matching LOUIS LAINE's MD3 surface language.
 #[component]
-pub fn Profile() -> Element {
+pub fn Account() -> Element {
     let mut store = use_context::<Signal<StoreState>>();
     let mut auth_modal = use_context::<AuthModalSignal>();
-    let mut auth_user = use_context::<AuthUserSignal>();
+    let auth_user = use_context::<AuthUserSignal>();
     let mut avatar_failed = use_signal(|| false);
+    let mut confirm_signout = use_signal(|| false);
 
     let user_opt = auth_user.0();
     let active_picture = user_opt.as_ref().and_then(|u| u.picture.clone());
@@ -50,10 +51,7 @@ pub fn Profile() -> Element {
                     button {
                         r#type: "button",
                         class: "md3-tonal-btn profile-signout-btn",
-                        onclick: move |_| {
-                            let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
-                            auth_user.0.set(None);
-                        },
+                        onclick: move |_| confirm_signout.set(true),
                         "Sign Out"
                     }
                 } else {
@@ -246,6 +244,45 @@ pub fn Profile() -> Element {
                         }
                     }
                     span { class: "profile-chevron", "›" }
+                }
+            }
+
+            if confirm_signout() {
+                div {
+                    class: "md3-dialog-scrim",
+                    onclick: move |_| confirm_signout.set(false),
+                    div {
+                        class: "md3-dialog-surface",
+                        role: "dialog",
+                        aria_modal: "true",
+                        aria_labelledby: "md3-signout-title",
+                        onclick: move |e| e.stop_propagation(),
+
+                        div { class: "md3-dialog-header",
+                            h3 { id: "md3-signout-title", class: "md3-dialog-title", "Sign Out" }
+                        }
+                        p { class: "md3-dialog-body",
+                            "Are you sure you want to sign out of your LOUIS LAINE account?"
+                        }
+                        div { class: "md3-dialog-actions",
+                            button {
+                                r#type: "button",
+                                class: "md3-text-btn",
+                                onclick: move |_| confirm_signout.set(false),
+                                "No"
+                            }
+                            button {
+                                r#type: "button",
+                                class: "btn-gold",
+                                style: "padding: 10px 20px; border-radius: 999px;",
+                                onclick: move |_| {
+                                    clear_user_session(auth_user.0);
+                                    confirm_signout.set(false);
+                                },
+                                "Yes"
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -39,6 +39,11 @@ impl AuthUser {
 #[derive(Clone, Copy, PartialEq)]
 pub struct AuthUserSignal(pub Signal<Option<AuthUser>>);
 
+pub fn clear_user_session(mut auth_user: Signal<Option<AuthUser>>) {
+    let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
+    auth_user.set(None);
+}
+
 fn persist_user_js(user: &AuthUser) -> String {
     let name = user.name.replace('\'', "");
     let email = user.email.replace('\'', "");
@@ -397,7 +402,16 @@ pub fn AuthFormBody(
 pub fn AuthPrompt() -> Element {
     let mut auth_modal = use_context::<AuthModalSignal>();
     let mut auth_user = use_context::<AuthUserSignal>();
+    let nav = use_navigator();
     let mut touch_start_y = use_signal(|| None::<f64>);
+
+    // If user is already logged in when auth popup opens, redirect directly to Account page
+    use_effect(move || {
+        if *auth_modal.0.read() && auth_user.0.read().is_some() {
+            auth_modal.0.set(false);
+            nav.push(Route::Account {});
+        }
+    });
 
     // Close on Escape key (registered unconditionally before early return)
     use_effect(move || {
@@ -447,7 +461,7 @@ pub fn AuthPrompt() -> Element {
         });
     });
 
-    if !*auth_modal.0.read() {
+    if !*auth_modal.0.read() || auth_user.0().is_some() {
         return rsx! {};
     }
 
@@ -529,47 +543,15 @@ pub fn AuthPrompt() -> Element {
                     }
                 }
 
-                if let Some(user) = auth_user.0() {
-                    div { class: "auth-signed-in-panel", style: "display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 8px 6px; gap: 12px;",
-                        if let Some(pic) = user.picture.clone().filter(|p| !p.trim().is_empty()) {
-                            img {
-                                src: "{pic}",
-                                alt: "{user.name}",
-                                referrerpolicy: "no-referrer",
-                                style: "width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--gold);",
-                            }
-                        } else {
-                            div {
-                                style: "width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold-dim); border: 1.5px solid var(--gold); color: var(--gold-bright); font-family: var(--font-serif); font-size: 24px;",
-                                "{user.initials()}"
-                            }
-                        }
-                        div {
-                            h3 { class: "auth-title", style: "margin: 0;", "{user.name}" }
-                            p { class: "auth-subtitle", style: "margin: 4px 0 0;", "{user.email}" }
-                        }
-                        button {
-                            r#type: "button",
-                            class: "btn-ghost",
-                            style: "width: 100%; margin-top: 8px; padding: 11px 18px;",
-                            onclick: move |_| {
-                                let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
-                                auth_user.0.set(None);
-                                auth_modal.0.set(false);
-                            },
-                            "Sign Out"
-                        }
-                    }
-                } else {
-                    AuthFormBody {
-                        on_success: move |user: AuthUser| {
-                            auth_user.0.set(Some(user));
-                            auth_modal.0.set(false);
-                        },
-                        on_navigate: move |_| {
-                            auth_modal.0.set(false);
-                        },
-                    }
+                AuthFormBody {
+                    on_success: move |user: AuthUser| {
+                        auth_user.0.set(Some(user));
+                        auth_modal.0.set(false);
+                        nav.push(Route::Account {});
+                    },
+                    on_navigate: move |_| {
+                        auth_modal.0.set(false);
+                    },
                 }
             }
         }
