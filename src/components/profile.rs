@@ -4,7 +4,7 @@ use crate::components::auth_prompt::{AuthModalSignal, AuthUserSignal};
 use crate::components::state::{find_country, StoreState};
 use crate::Route;
 
-/// Luxury Account & Profile page (`/profile`) — uses the popup for sign-in (no separate `/login` page).
+/// Modern Material 3 Account & Profile hub (`/profile`) matching LOUIS LAINE's MD3 surface language.
 #[component]
 pub fn Profile() -> Element {
     let mut store = use_context::<Signal<StoreState>>();
@@ -24,7 +24,7 @@ pub fn Profile() -> Element {
 
     rsx! {
         main { class: "profile-page",
-            // Profile Hero Card
+            // Material 3 Elevated Hero Card
             section { class: "profile-hero-card",
                 if let Some(user) = user_opt.clone() {
                     div { class: "profile-identity",
@@ -49,7 +49,7 @@ pub fn Profile() -> Element {
                     }
                     button {
                         r#type: "button",
-                        class: "btn-ghost profile-signout-btn",
+                        class: "md3-tonal-btn profile-signout-btn",
                         onclick: move |_| {
                             let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
                             auth_user.0.set(None);
@@ -80,13 +80,14 @@ pub fn Profile() -> Element {
                     button {
                         r#type: "button",
                         class: "btn-gold profile-signin-btn",
+                        style: "border-radius: 999px;",
                         onclick: move |_| auth_modal.0.set(true),
                         "Sign In / Create Account"
                     }
                 }
             }
 
-            // Quick Stats Row
+            // Material 3 Quick Stats Row
             section { class: "profile-stats-grid",
                 Link { to: Route::Wishlist {}, class: "profile-stat-card",
                     span { class: "profile-stat-val", "{wish_count}" }
@@ -103,62 +104,77 @@ pub fn Profile() -> Element {
                     r#type: "button",
                     class: "profile-stat-card",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
-                    span { class: "profile-stat-val", "{country.code}" }
+                    span { class: "profile-stat-val", "{country.currency_symbol}" }
                     span { class: "profile-stat-lbl", "{country.currency_code} • Change" }
                 }
             }
 
-            // Navigation List
+            // Material 3 Navigation Surface with Tonal Icon Badges
             section { class: "profile-menu-card",
                 h2 { class: "profile-menu-heading", "Account & Support" }
 
                 Link { to: Route::CategoryPage {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            rect { x: "3", y: "3", width: "7", height: "7", rx: "1.5" }
-                            rect { x: "14", y: "3", width: "7", height: "7", rx: "1.5" }
-                            rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
-                            rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                rect { x: "3", y: "3", width: "7", height: "7", rx: "1.5" }
+                                rect { x: "14", y: "3", width: "7", height: "7", rx: "1.5" }
+                                rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
+                                rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
+                            }
                         }
-                        span { "Browse Categories" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Browse Categories" }
+                            span { class: "profile-menu-sub", "T-shirts, shirts, jeans, trousers & outerwear" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }
 
                 Link { to: Route::Wishlist {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
+                            }
                         }
-                        span { "Saved Wishlist" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Saved Wishlist" }
+                            span { class: "profile-menu-sub", "{wish_count} saved pieces" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }
 
                 Link { to: Route::Contact {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            path { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                path { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" }
+                            }
                         }
-                        span { "Contact Concierge" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Contact Concierge" }
+                            span { class: "profile-menu-sub", "Client support • 10 AM – 6 PM" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }
@@ -168,51 +184,66 @@ pub fn Profile() -> Element {
                     class: "profile-menu-row",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            circle { cx: "12", cy: "12", r: "10" }
-                            line { x1: "2", y1: "12", x2: "22", y2: "12" }
-                            path { d: "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                circle { cx: "12", cy: "12", r: "10" }
+                                line { x1: "2", y1: "12", x2: "22", y2: "12" }
+                                path { d: "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" }
+                            }
                         }
-                        span { "Country & Currency ({country.name} • {country.currency_code})" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Country & Currency" }
+                            span { class: "profile-menu-sub", "{country.name} • {country.currency_code} ({country.currency_symbol})" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }
 
                 Link { to: Route::PrivacyPolicy {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            path { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                path { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }
+                            }
                         }
-                        span { "Privacy Policy" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Privacy Policy" }
+                            span { class: "profile-menu-sub", "Account data & security" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }
 
                 Link { to: Route::Terms {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
-                        svg {
-                            width: "19",
-                            height: "19",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.8",
-                            path { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }
-                            polyline { points: "14 2 14 8 20 8" }
+                        div { class: "md3-contact-icon-badge profile-menu-badge",
+                            svg {
+                                width: "20",
+                                height: "20",
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.9",
+                                path { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }
+                                polyline { points: "14 2 14 8 20 8" }
+                            }
                         }
-                        span { "Terms & Conditions" }
+                        div { class: "profile-menu-text",
+                            span { class: "profile-menu-title", "Terms & Conditions" }
+                            span { class: "profile-menu-sub", "Orders, delivery & returns" }
+                        }
                     }
                     span { class: "profile-chevron", "›" }
                 }

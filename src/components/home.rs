@@ -181,7 +181,29 @@ pub fn Home() -> Element {
             }
         }
 
-        section { class: "section-wrap", style: "padding-bottom: 24px;",
+        section { class: "section-wrap",
+            div { class: "section-header",
+                div {
+                    div { class: "section-eyebrow", "Most Loved by Customers" }
+                    h2 { class: "section-title", "Signature Bestsellers" }
+                }
+                p { class: "section-desc",
+                    "Hover any piece to quick-add your size, or tap color swatches to preview fabrics live."
+                }
+            }
+
+            div { class: "prod-grid",
+                for (idx, product) in bestsellers.into_iter().enumerate() {
+                    ProductCard {
+                        key: "best-{product.id}",
+                        product,
+                        index: idx,
+                    }
+                }
+            }
+        }
+
+        section { class: "section-wrap",
             div { class: "section-header",
                 div {
                     div { class: "section-eyebrow", "Browse Readymade Essentials" }
@@ -214,41 +236,6 @@ pub fn Home() -> Element {
                         }
                     }
                 }
-            }
-        }
-
-        section { class: "section-wrap",
-            div { class: "section-header",
-                div {
-                    div { class: "section-eyebrow", "Most Loved by Customers" }
-                    h2 { class: "section-title", "Signature Bestsellers" }
-                }
-                p { class: "section-desc",
-                    "Hover any piece to quick-add your size, or tap color swatches to preview fabrics live."
-                }
-            }
-
-            div { class: "prod-grid",
-                for (idx, product) in bestsellers.into_iter().enumerate() {
-                    ProductCard {
-                        key: "best-{product.id}",
-                        product,
-                        index: idx,
-                    }
-                }
-            }
-        }
-
-        section { class: "section-wrap", style: "padding-top: 12px; padding-bottom: 12px;",
-            div { class: "promo-banner",
-                div {
-                    div { class: "section-eyebrow", "The Atelier Promise" }
-                    h2 { class: "promo-title", "Limited Small-Batch Craftsmanship" }
-                    p { class: "promo-desc",
-                        "Every LOUIS LAINE garment is tailored in numbered small batches from heritage mills for enduring luxury."
-                    }
-                }
-                Link { to: Route::CategoryPage {}, class: "btn-gold", "Shop Now" }
             }
         }
 

@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 
 use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::product_card::ProductCard;
-use crate::components::state::{Audience, Category, CATALOG};
+use crate::components::state::{Category, CATALOG};
 use crate::Route;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,14 +53,7 @@ fn CategoryContent(initial_slug: String) -> Element {
             .find(|c| c.slug() == slug)
             .unwrap_or(Category::All)
     };
-    let parse_aud = |slug: &str| {
-        Audience::ALL
-            .into_iter()
-            .find(|a| a.slug() == slug)
-            .unwrap_or(Audience::All)
-    };
 
-    let mut active_aud = use_signal(|| parse_aud(&initial_slug));
     let mut active_cat = use_signal(|| parse_cat(&initial_slug));
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
@@ -68,17 +61,14 @@ fn CategoryContent(initial_slug: String) -> Element {
     let mut auth_modal = use_context::<AuthModalSignal>();
 
     use_effect(move || {
-        active_aud.set(parse_aud(&initial_slug));
         active_cat.set(parse_cat(&initial_slug));
     });
 
     let q = search_query().trim().to_lowercase();
-    let aud = active_aud();
     let cat = active_cat();
 
     let mut items: Vec<_> = CATALOG
         .iter()
-        .filter(|p| p.matches_audience(aud))
         .filter(|p| cat == Category::All || p.category == cat)
         .filter(|p| {
             q.is_empty()
@@ -232,18 +222,6 @@ fn CategoryContent(initial_slug: String) -> Element {
                 }
             }
 
-            // Department / Audience filter row (Men, Women, Children, Adults)
-            div { class: "shop-filter-strip", style: "margin-bottom: 10px;",
-                for a in Audience::ALL {
-                    button {
-                        r#type: "button",
-                        class: if active_aud() == a { "btn-chip active" } else { "btn-chip" },
-                        onclick: move |_| active_aud.set(a),
-                        "{a.label()}"
-                    }
-                }
-            }
-
             // Garment category filter row
             div { class: "shop-filter-strip",
                 for c in Category::ALL {
@@ -266,7 +244,6 @@ fn CategoryContent(initial_slug: String) -> Element {
                         class: "btn-gold",
                         onclick: move |_| {
                             search_query.set(String::new());
-                            active_aud.set(Audience::All);
                             active_cat.set(Category::All);
                         },
                         "Reset Filters"

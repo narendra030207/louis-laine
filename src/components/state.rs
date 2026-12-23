@@ -10,6 +10,7 @@ pub enum Audience {
     Adults,
 }
 
+#[allow(dead_code)]
 impl Audience {
     pub const ALL: [Audience; 5] = [
         Audience::All,
@@ -180,13 +181,6 @@ impl Product {
                 ) || self.id == 7
             }
         }
-    }
-
-    pub fn is_lux(&self) -> bool {
-        self.price >= 21000
-            || self
-                .badge
-                .is_some_and(|b| b.contains("LIMITED") || b.contains("SIGNATURE"))
     }
 }
 

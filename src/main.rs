@@ -7,8 +7,8 @@ use components::cart_drawer::CartDrawer;
 use components::category::{CategoryFilter, CategoryPage};
 use components::checkout::Checkout;
 use components::contacts::Contact;
+use components::custom::{Custom, CustomStyleState};
 use components::home::Home;
-use components::lux::Lux;
 use components::privacy_policy::PrivacyPolicy;
 use components::product_detail::ProductDetail;
 use components::profile::Profile;
@@ -27,8 +27,8 @@ pub enum Route {
     CategoryPage {},
     #[route("/category/:category")]
     CategoryFilter { category: String },
-    #[route("/lux")]
-    Lux {},
+    #[route("/custom")]
+    Custom {},
     #[route("/product/:id")]
     ProductDetail { id: usize },
     #[route("/wishlist")]
@@ -55,9 +55,11 @@ fn main() {
 #[component]
 fn App() -> Element {
     let mut store = use_signal(StoreState::default);
+    let custom_style = use_signal(CustomStyleState::default);
     let auth_modal = use_signal(|| false);
     let mut auth_user = use_signal(|| None::<AuthUser>);
     use_context_provider(|| store);
+    use_context_provider(|| custom_style);
     use_context_provider(|| AuthModalSignal(auth_modal));
     use_context_provider(|| AuthUserSignal(auth_user));
 
@@ -327,7 +329,7 @@ fn Navbar() -> Element {
 
     let is_home = current_route == Route::Home {};
     let is_wish = current_route == Route::Wishlist {};
-    let is_lux = current_route == Route::Lux {};
+    let is_custom = current_route == Route::Custom {};
     let is_profile = current_route == Route::Profile {};
     let is_category_active = matches!(
         current_route,
@@ -399,14 +401,19 @@ fn Navbar() -> Element {
                         "Home"
                     }
                     Link {
-                        to: Route::Lux {},
-                        class: if is_lux { "ll-nav-link active" } else { "ll-nav-link" },
-                        "Lux"
+                        to: Route::Custom {},
+                        class: if is_custom { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Custom"
                     }
                     Link {
                         to: Route::CategoryPage {},
                         class: if is_category_active { "ll-nav-link active" } else { "ll-nav-link" },
                         "Category"
+                    }
+                    Link {
+                        to: Route::Profile {},
+                        class: if is_profile { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Account"
                     }
                 }
             }
@@ -517,20 +524,20 @@ fn Navbar() -> Element {
                     span { class: "ll-bottom-label", "Home" }
                 }
                 Link {
-                    to: Route::Lux {},
-                    class: if is_lux { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    to: Route::Custom {},
+                    class: if is_custom { "ll-bottom-item active" } else { "ll-bottom-item" },
                     svg {
                         width: "21",
                         height: "21",
                         view_box: "0 0 24 24",
-                        fill: if is_lux { "currentColor" } else { "none" },
+                        fill: if is_custom { "currentColor" } else { "none" },
                         stroke: "currentColor",
                         stroke_width: "1.9",
                         stroke_linecap: "round",
                         stroke_linejoin: "round",
-                        polygon { points: "12 2 22 9 12 22 2 9 12 2" }
+                        path { d: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" }
                     }
-                    span { class: "ll-bottom-label", "Lux" }
+                    span { class: "ll-bottom-label", "Custom" }
                 }
                 Link {
                     to: Route::CategoryPage {},

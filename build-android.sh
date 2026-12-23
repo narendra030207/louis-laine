@@ -15,10 +15,11 @@ cp -rf "$OVR/kotlin/"* "$MAIN/kotlin/"
 cp -rf "$OVR/res/"* "$MAIN/res/"
 rm -f "$MAIN"/res/mipmap-*/ic_launcher.png
 
-# Silence deprecated AGP BuildConfig property (buildFeatures.buildConfig is already true in build.gradle.kts)
+# Silence deprecated AGP BuildConfig property and extractNativeLibs manifest warning
 sed -i '/^android\.defaults\.buildfeatures\.buildconfig=/d' "$APP_DIR/gradle.properties"
+sed -i 's/android:extractNativeLibs="true"//g' "$MAIN/AndroidManifest.xml"
 
-# Silence PackagingOptions jniLibs warning when android:extractNativeLibs="true"
+# Silence PackagingOptions jniLibs warning when useLegacyPackaging is used
 python3 - "$APP_DIR/app/build.gradle.kts" <<'EOF'
 import sys
 path = sys.argv[1]
@@ -36,12 +37,12 @@ EOF
 echo "==> Step 3: Assembling Android package ($MODE)..."
 cd "$APP_DIR"
 if [ "$MODE" = "--bundle" ] || [ "$MODE" = "bundle" ]; then
-    ./gradlew bundleRelease
+    ./gradlew bundleRelease --warning-mode none
     mkdir -p "$ROOT/dist"
     cp -f "$APP_DIR/app/build/outputs/bundle/release/"*.aab "$ROOT/dist/"
     echo "==> Bundle ready in $ROOT/dist/"
 else
-    ./gradlew assembleDebug
+    ./gradlew assembleDebug --warning-mode none
     APK="$APP_DIR/app/build/outputs/apk/debug/app-debug.apk"
     echo "==> APK ready: $APK"
     if adb devices | awk 'NR>1 && $2=="device"' | grep -q .; then
