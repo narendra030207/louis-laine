@@ -63,7 +63,7 @@ pub fn Home() -> Element {
                 }
 
                 div { class: "hero-cta-row",
-                    Link { to: Route::Shop {}, class: "btn-gold",
+                    Link { to: Route::CategoryPage {}, class: "btn-gold",
                         "Shop Collection"
                     }
                     Link {
@@ -187,7 +187,7 @@ pub fn Home() -> Element {
                     div { class: "section-eyebrow", "Browse Readymade Essentials" }
                     h2 { class: "section-title", "Shop by Category" }
                 }
-                Link { to: Route::Shop {}, class: "btn-ghost", "View All 12 Pieces" }
+                Link { to: Route::CategoryPage {}, class: "btn-ghost", "View All 12 Pieces" }
             }
 
             div { class: "cat-grid",
@@ -198,7 +198,7 @@ pub fn Home() -> Element {
                         let slug = cat.slug();
                         rsx! {
                             Link {
-                                to: Route::ShopCategory { category: slug.to_string() },
+                                to: Route::CategoryFilter { category: slug.to_string() },
                                 class: "cat-card",
                                 div { class: "cat-card-art cat-photo-wrap",
                                     img {
@@ -248,7 +248,7 @@ pub fn Home() -> Element {
                         "Every LOUIS LAINE garment is tailored in numbered small batches from heritage mills for enduring luxury."
                     }
                 }
-                Link { to: Route::Shop {}, class: "btn-gold", "Shop Now" }
+                Link { to: Route::CategoryPage {}, class: "btn-gold", "Shop Now" }
             }
         }
 
@@ -258,7 +258,7 @@ pub fn Home() -> Element {
                     div { class: "section-eyebrow", "Season Edit" }
                     h2 { class: "section-title", "New Arrivals" }
                 }
-                Link { to: Route::Shop {}, class: "btn-ghost", "Explore Full Catalog" }
+                Link { to: Route::CategoryPage {}, class: "btn-ghost", "Explore Full Catalog" }
             }
 
             div { class: "prod-grid",
@@ -310,7 +310,7 @@ pub fn Home() -> Element {
         footer { class: "ll-footer",
             span { "© 2027 LOUIS LAINE — Ready-to-Wear E-Commerce" }
             div { class: "ll-footer-links",
-                Link { to: Route::Shop {}, class: "ll-footer-link", "Shop" }
+                Link { to: Route::CategoryPage {}, class: "ll-footer-link", "Category" }
                 Link { to: Route::Wishlist {}, class: "ll-footer-link", "Wishlist" }
                 Link { to: Route::Contact {}, class: "ll-footer-link", "Contact" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }

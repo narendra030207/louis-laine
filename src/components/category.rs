@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 
 use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::product_card::ProductCard;
-use crate::components::state::{Category, CATALOG};
+use crate::components::state::{Audience, Category, CATALOG};
 use crate::Route;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,28 +32,35 @@ impl SortMode {
 }
 
 #[component]
-pub fn Shop() -> Element {
+pub fn CategoryPage() -> Element {
     rsx! {
-        ShopContent { initial_slug: "all".to_string() }
+        CategoryContent { initial_slug: "all".to_string() }
     }
 }
 
 #[component]
-pub fn ShopCategory(category: String) -> Element {
+pub fn CategoryFilter(category: String) -> Element {
     rsx! {
-        ShopContent { initial_slug: category }
+        CategoryContent { initial_slug: category }
     }
 }
 
 #[component]
-fn ShopContent(initial_slug: String) -> Element {
+fn CategoryContent(initial_slug: String) -> Element {
     let parse_cat = |slug: &str| {
         Category::ALL
             .into_iter()
             .find(|c| c.slug() == slug)
             .unwrap_or(Category::All)
     };
+    let parse_aud = |slug: &str| {
+        Audience::ALL
+            .into_iter()
+            .find(|a| a.slug() == slug)
+            .unwrap_or(Audience::All)
+    };
 
+    let mut active_aud = use_signal(|| parse_aud(&initial_slug));
     let mut active_cat = use_signal(|| parse_cat(&initial_slug));
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
@@ -61,14 +68,17 @@ fn ShopContent(initial_slug: String) -> Element {
     let mut auth_modal = use_context::<AuthModalSignal>();
 
     use_effect(move || {
+        active_aud.set(parse_aud(&initial_slug));
         active_cat.set(parse_cat(&initial_slug));
     });
 
     let q = search_query().trim().to_lowercase();
+    let aud = active_aud();
     let cat = active_cat();
 
     let mut items: Vec<_> = CATALOG
         .iter()
+        .filter(|p| p.matches_audience(aud))
         .filter(|p| cat == Category::All || p.category == cat)
         .filter(|p| {
             q.is_empty()
@@ -105,7 +115,6 @@ fn ShopContent(initial_slug: String) -> Element {
                             e.prevent_default();
                             let trimmed = search_query().trim().to_string();
                             search_query.set(trimmed);
-                            // Focus input when clicking the icon on an empty query
                             if search_query().trim().is_empty() {
                                 let _ = document::eval(
                                     "const el = document.getElementById('shop-search-input'); if (el) el.focus();"
@@ -132,7 +141,7 @@ fn ShopContent(initial_slug: String) -> Element {
                             id: "shop-search-input",
                             class: "auth-input shop-search-input",
                             r#type: "text",
-                            placeholder: "Search t-shirts, shirts, jeans...",
+                            placeholder: "Search men, women, children, shirts...",
                             value: "{search_query}",
                             oninput: move |e| search_query.set(e.value()),
                         }
@@ -223,6 +232,19 @@ fn ShopContent(initial_slug: String) -> Element {
                 }
             }
 
+            // Department / Audience filter row (Men, Women, Children, Adults)
+            div { class: "shop-filter-strip", style: "margin-bottom: 10px;",
+                for a in Audience::ALL {
+                    button {
+                        r#type: "button",
+                        class: if active_aud() == a { "btn-chip active" } else { "btn-chip" },
+                        onclick: move |_| active_aud.set(a),
+                        "{a.label()}"
+                    }
+                }
+            }
+
+            // Garment category filter row
             div { class: "shop-filter-strip",
                 for c in Category::ALL {
                     button {
@@ -244,6 +266,7 @@ fn ShopContent(initial_slug: String) -> Element {
                         class: "btn-gold",
                         onclick: move |_| {
                             search_query.set(String::new());
+                            active_aud.set(Audience::All);
                             active_cat.set(Category::All);
                         },
                         "Reset Filters"
@@ -253,7 +276,7 @@ fn ShopContent(initial_slug: String) -> Element {
                 div { class: "prod-grid",
                     for (idx, product) in items.into_iter().enumerate() {
                         ProductCard {
-                            key: "shop-{product.id}",
+                            key: "cat-{product.id}",
                             product,
                             index: idx,
                         }

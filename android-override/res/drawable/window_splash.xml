@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.42"
+                android:gradientRadius="72%"
+                android:startColor="#ffffff"
+                android:endColor="#f1ece2"/>
+        </shape>
+    </item>
+    <item
+        android:width="68dp"
+        android:height="68dp"
+        android:gravity="center"
+        android:drawable="@drawable/splash_ll_monogram"/>
+</layer-list>

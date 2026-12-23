@@ -28,7 +28,7 @@ pub fn Wishlist() -> Element {
                 div { class: "cart-empty", style: "padding: 80px 20px;",
                     h3 { class: "cart-empty-title", "No saved favorites yet" }
                     p { class: "cart-empty-desc", "Tap the heart icon on any T-shirt, shirt, jeans, or jacket to save it here." }
-                    Link { to: Route::Shop {}, class: "btn-gold", "Explore Collection" }
+                    Link { to: Route::CategoryPage {}, class: "btn-gold", "Explore Collection" }
                 }
             } else {
                 div { class: "prod-grid",

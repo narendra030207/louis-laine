@@ -1,0 +1,7 @@
+<resources>
+    <style name="AppTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/window_splash_night</item>
+        <item name="android:statusBarColor">#080709</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

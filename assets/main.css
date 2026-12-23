@@ -4733,6 +4733,8 @@ input[type="range"].ll-slider::-moz-range-thumb {
    PROFILE PAGE (/profile)
    ============================================================================ */
 .profile-page {
+    box-sizing: border-box;
+    width: 100%;
     max-width: 780px;
     margin: 0 auto;
     padding: 36px 20px 80px;
@@ -4740,9 +4742,12 @@ input[type="range"].ll-slider::-moz-range-thumb {
     flex-direction: column;
     gap: 20px;
     color: var(--ink-primary);
+    overflow-x: hidden;
 }
 
 .profile-hero-card {
+    box-sizing: border-box;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -4752,6 +4757,7 @@ input[type="range"].ll-slider::-moz-range-thumb {
     border: 1px solid var(--border-subtle);
     background: var(--bg-panel);
     backdrop-filter: blur(16px);
+    overflow: hidden;
 }
 
 .profile-identity {
@@ -4759,6 +4765,8 @@ input[type="range"].ll-slider::-moz-range-thumb {
     align-items: center;
     gap: 18px;
     min-width: 0;
+    flex: 1;
+    max-width: 100%;
 }
 
 .profile-avatar {
@@ -4815,6 +4823,16 @@ input[type="range"].ll-slider::-moz-range-thumb {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 100%;
+}
+
+.profile-subtitle {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    margin: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
     max-width: 100%;
 }
 
@@ -4930,6 +4948,9 @@ input[type="range"].ll-slider::-moz-range-thumb {
         flex-direction: column;
         align-items: flex-start;
         padding: 20px 18px;
+    }
+    .profile-identity {
+        width: 100%;
     }
     .profile-signin-btn,
     .profile-signout-btn {

@@ -166,7 +166,7 @@ pub fn Contact() -> Element {
                                     },
                                     "Send Another Message"
                                 }
-                                Link { to: Route::Shop {}, class: "md3-text-btn", style: "display: inline-flex; align-items: center; text-decoration: none;", "Explore Shop" }
+                                Link { to: Route::CategoryPage {}, class: "md3-text-btn", style: "display: inline-flex; align-items: center; text-decoration: none;", "Explore Categories" }
                             }
                         }
                     } else {
@@ -253,7 +253,7 @@ pub fn Contact() -> Element {
         footer { class: "ll-footer",
             span { "© 2027 LOUIS LAINE — Ready-to-Wear E-Commerce" }
             div { class: "ll-footer-links",
-                Link { to: Route::Shop {}, class: "ll-footer-link", "Shop" }
+                Link { to: Route::CategoryPage {}, class: "ll-footer-link", "Category" }
                 Link { to: Route::Wishlist {}, class: "ll-footer-link", "Wishlist" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }

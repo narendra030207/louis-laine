@@ -80,7 +80,7 @@ pub fn CartDrawer() -> Element {
                             class: "btn-gold",
                             onclick: move |_| {
                                 store.with_mut(|st| st.cart_open = false);
-                                nav.push(Route::Shop {});
+                                nav.push(Route::CategoryPage {});
                             },
                             "Browse Collection"
                         }

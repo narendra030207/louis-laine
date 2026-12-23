@@ -1,5 +1,45 @@
 use dioxus::prelude::*;
 
+/// Audience / department filter for the Category page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Audience {
+    All,
+    Men,
+    Women,
+    Children,
+    Adults,
+}
+
+impl Audience {
+    pub const ALL: [Audience; 5] = [
+        Audience::All,
+        Audience::Men,
+        Audience::Women,
+        Audience::Children,
+        Audience::Adults,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Men => "Men",
+            Self::Women => "Women",
+            Self::Children => "Children",
+            Self::Adults => "Adults",
+        }
+    }
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Men => "men",
+            Self::Women => "women",
+            Self::Children => "children",
+            Self::Adults => "adults",
+        }
+    }
+}
+
 /// Readymade garment categories for the LOUIS LAINE B2C storefront.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
@@ -106,6 +146,48 @@ pub struct Product {
     pub fit: &'static str,
     pub care: &'static str,
     pub colors: &'static [ProductColor],
+}
+
+impl Product {
+    pub fn matches_audience(&self, audience: Audience) -> bool {
+        match audience {
+            Audience::All | Audience::Adults => true,
+            Audience::Men => matches!(
+                self.category,
+                Category::TShirts
+                    | Category::HalfShirts
+                    | Category::FullShirts
+                    | Category::Jeans
+                    | Category::Trousers
+                    | Category::Jackets
+                    | Category::Knitwear
+            ),
+            Audience::Women => {
+                matches!(
+                    self.category,
+                    Category::TShirts
+                        | Category::HalfShirts
+                        | Category::FullShirts
+                        | Category::Trousers
+                        | Category::Jackets
+                        | Category::Knitwear
+                ) || self.id == 8
+            }
+            Audience::Children => {
+                matches!(
+                    self.category,
+                    Category::TShirts | Category::Knitwear | Category::HalfShirts
+                ) || self.id == 7
+            }
+        }
+    }
+
+    pub fn is_lux(&self) -> bool {
+        self.price >= 21000
+            || self
+                .badge
+                .is_some_and(|b| b.contains("LIMITED") || b.contains("SIGNATURE"))
+    }
 }
 
 pub const SIZES: [&str; 6] = ["XS", "S", "M", "L", "XL", "XXL"];

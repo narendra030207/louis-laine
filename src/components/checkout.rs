@@ -38,7 +38,7 @@ pub fn Checkout() -> Element {
                     }
                     div { class: "order-id-pill", "Order ID: {order_id}" }
                     div { style: "display: flex; flex-direction: column; gap: 10px; margin-top: 22px;",
-                        Link { to: Route::Shop {}, class: "btn-gold", style: "width: 100%;", "Continue Shopping" }
+                        Link { to: Route::CategoryPage {}, class: "btn-gold", style: "width: 100%;", "Continue Shopping" }
                         Link { to: Route::Home {}, class: "btn-ghost", style: "width: 100%;", "Back to Home" }
                     }
                 }
@@ -52,7 +52,7 @@ pub fn Checkout() -> Element {
                 div { class: "auth-popup-card login-page-card", style: "text-align: center; padding: 36px 28px;",
                     h2 { class: "auth-title", "Your bag is empty" }
                     p { class: "auth-subtitle", "Add items to your shopping bag before checking out." }
-                    Link { to: Route::Shop {}, class: "btn-gold", style: "width: 100%;", "Browse Collection" }
+                    Link { to: Route::CategoryPage {}, class: "btn-gold", style: "width: 100%;", "Browse Collection" }
                 }
             }
         };
@@ -88,7 +88,7 @@ pub fn Checkout() -> Element {
                     div { class: "section-eyebrow", "Secure Checkout" }
                     h1 { class: "section-title", "Complete Your Order" }
                 }
-                Link { to: Route::Shop {}, class: "btn-ghost", "Continue Shopping" }
+                Link { to: Route::CategoryPage {}, class: "btn-ghost", "Continue Shopping" }
             }
 
             form { class: "checkout-grid", onsubmit: submit_order,

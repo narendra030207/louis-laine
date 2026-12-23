@@ -74,7 +74,7 @@ pub fn Profile() -> Element {
                         }
                         div { class: "profile-meta",
                             h1 { class: "profile-name", "Welcome to LOUIS LAINE" }
-                            p { class: "profile-email", "Sign in to sync your saved wishlist, orders, and preferences." }
+                            p { class: "profile-subtitle", "Sign in to sync your saved wishlist, orders, and preferences." }
                         }
                     }
                     button {
@@ -112,7 +112,7 @@ pub fn Profile() -> Element {
             section { class: "profile-menu-card",
                 h2 { class: "profile-menu-heading", "Account & Support" }
 
-                Link { to: Route::Shop {}, class: "profile-menu-row",
+                Link { to: Route::CategoryPage {}, class: "profile-menu-row",
                     div { class: "profile-menu-left",
                         svg {
                             width: "19",
@@ -126,7 +126,7 @@ pub fn Profile() -> Element {
                             rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
                             rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
                         }
-                        span { "Browse Collection" }
+                        span { "Browse Categories" }
                     }
                     span { class: "profile-chevron", "›" }
                 }

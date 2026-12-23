@@ -4,14 +4,15 @@ use dioxus::prelude::*;
 
 use components::auth_prompt::{AuthModalSignal, AuthPrompt, AuthUser, AuthUserSignal};
 use components::cart_drawer::CartDrawer;
+use components::category::{CategoryFilter, CategoryPage};
 use components::checkout::Checkout;
 use components::contacts::Contact;
 use components::home::Home;
+use components::lux::Lux;
 use components::privacy_policy::PrivacyPolicy;
 use components::product_detail::ProductDetail;
 use components::profile::Profile;
 use components::region_modal::RegionModal;
-use components::shop::{Shop, ShopCategory};
 use components::state::{find_country, StoreState};
 use components::terms::Terms;
 use components::wishlist::Wishlist;
@@ -22,10 +23,12 @@ pub enum Route {
     #[layout(Navbar)]
     #[route("/")]
     Home {},
-    #[route("/shop")]
-    Shop {},
-    #[route("/shop/:category")]
-    ShopCategory { category: String },
+    #[route("/category")]
+    CategoryPage {},
+    #[route("/category/:category")]
+    CategoryFilter { category: String },
+    #[route("/lux")]
+    Lux {},
     #[route("/product/:id")]
     ProductDetail { id: usize },
     #[route("/wishlist")]
@@ -295,8 +298,6 @@ fn App() -> Element {
 fn Navbar() -> Element {
     let current_route = use_route::<Route>();
     let mut store = use_context::<Signal<StoreState>>();
-    let mut auth_modal = use_context::<AuthModalSignal>();
-    let auth_user = use_context::<AuthUserSignal>();
     let nav = use_navigator();
     let mut is_offline = use_signal(|| false);
 
@@ -326,10 +327,11 @@ fn Navbar() -> Element {
 
     let is_home = current_route == Route::Home {};
     let is_wish = current_route == Route::Wishlist {};
+    let is_lux = current_route == Route::Lux {};
     let is_profile = current_route == Route::Profile {};
-    let is_shop_active = matches!(
+    let is_category_active = matches!(
         current_route,
-        Route::Shop {} | Route::ShopCategory { .. } | Route::ProductDetail { .. }
+        Route::CategoryPage {} | Route::CategoryFilter { .. } | Route::ProductDetail { .. }
     );
     let is_legal_page = matches!(current_route, Route::PrivacyPolicy {} | Route::Terms {});
 
@@ -353,6 +355,7 @@ fn Navbar() -> Element {
     });
     let bag_count = store().cart_count();
     let wish_count = store().wishlist.len();
+    let active_country = find_country(&store().country_code);
 
     rsx! {
         header { class: "ll-nav",
@@ -396,18 +399,14 @@ fn Navbar() -> Element {
                         "Home"
                     }
                     Link {
-                        to: Route::Shop {},
-                        class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
-                        "Shop"
+                        to: Route::Lux {},
+                        class: if is_lux { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Lux"
                     }
                     Link {
-                        to: Route::Wishlist {},
-                        class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
-                        if wish_count > 0 {
-                            "Wishlist ({wish_count})"
-                        } else {
-                            "Wishlist"
-                        }
+                        to: Route::CategoryPage {},
+                        class: if is_category_active { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Category"
                     }
                 }
             }
@@ -417,11 +416,11 @@ fn Navbar() -> Element {
                 button {
                     r#type: "button",
                     class: "pwa-icon-btn",
-                    title: "Select Country",
-                    aria_label: "Select Country",
-                    style: "font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; line-height: 1; padding: 0;",
+                    title: "Select Currency",
+                    aria_label: "Select Currency",
+                    style: "font-family: var(--font-sans); font-size: 15px; font-weight: 600; line-height: 1; padding: 0;",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
-                    "{store().country_code}"
+                    "{active_country.currency_symbol}"
                 }
 
                 // Shopping Bag Icon Button with Live Count Badge
@@ -449,44 +448,26 @@ fn Navbar() -> Element {
                     }
                 }
 
-                // Login / User Profile Pill
-                if let Some(user) = auth_user.0() {
-                    button {
-                        r#type: "button",
-                        class: "ll-user-pill",
-                        title: "Account",
-                        onclick: move |_| auth_modal.0.set(true),
-                        if let Some(pic) = user.picture.clone() {
-                            img {
-                                src: "{pic}",
-                                alt: "{user.name}",
-                                class: "ll-user-avatar",
-                                style: "object-fit: cover;",
-                            }
-                        } else {
-                            span { class: "ll-user-avatar", "{user.initials()}" }
-                        }
-                        span { class: "ll-user-name", "{user.name}" }
+                // Wishlist Circular Icon Button (moved from bottom navbar; replaces Login icon)
+                Link {
+                    to: Route::Wishlist {},
+                    class: "pwa-icon-btn nav-bag-btn",
+                    title: "Wishlist",
+                    aria_label: "Wishlist",
+                    style: if is_wish { "color: var(--gold-bright); border-color: var(--gold);" } else { "" },
+                    svg {
+                        width: "18",
+                        height: "18",
+                        view_box: "0 0 24 24",
+                        fill: if is_wish { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
                     }
-                } else {
-                    button {
-                        r#type: "button",
-                        class: "pwa-icon-btn",
-                        title: "Login",
-                        aria_label: "Login",
-                        onclick: move |_| auth_modal.0.set(true),
-                        svg {
-                            width: "18",
-                            height: "18",
-                            view_box: "0 0 24 24",
-                            fill: "none",
-                            stroke: "currentColor",
-                            stroke_width: "1.9",
-                            stroke_linecap: "round",
-                            stroke_linejoin: "round",
-                            path { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }
-                            circle { cx: "12", cy: "7", r: "4" }
-                        }
+                    if wish_count > 0 {
+                        span { class: "nav-bag-badge", "{wish_count}" }
                     }
                 }
 
@@ -536,13 +517,29 @@ fn Navbar() -> Element {
                     span { class: "ll-bottom-label", "Home" }
                 }
                 Link {
-                    to: Route::Shop {},
-                    class: if is_shop_active { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    to: Route::Lux {},
+                    class: if is_lux { "ll-bottom-item active" } else { "ll-bottom-item" },
                     svg {
                         width: "21",
                         height: "21",
                         view_box: "0 0 24 24",
-                        fill: if is_shop_active { "currentColor" } else { "none" },
+                        fill: if is_lux { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        polygon { points: "12 2 22 9 12 22 2 9 12 2" }
+                    }
+                    span { class: "ll-bottom-label", "Lux" }
+                }
+                Link {
+                    to: Route::CategoryPage {},
+                    class: if is_category_active { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_category_active { "currentColor" } else { "none" },
                         stroke: "currentColor",
                         stroke_width: "1.9",
                         stroke_linecap: "round",
@@ -552,28 +549,7 @@ fn Navbar() -> Element {
                         rect { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }
                         rect { x: "14", y: "14", width: "7", height: "7", rx: "1.5" }
                     }
-                    span { class: "ll-bottom-label", "Shop" }
-                }
-                Link {
-                    to: Route::Wishlist {},
-                    class: if is_wish { "ll-bottom-item active" } else { "ll-bottom-item" },
-                    div { class: "ll-bottom-icon-wrap",
-                        svg {
-                            width: "21",
-                            height: "21",
-                            view_box: "0 0 24 24",
-                            fill: if is_wish { "currentColor" } else { "none" },
-                            stroke: "currentColor",
-                            stroke_width: "1.9",
-                            stroke_linecap: "round",
-                            stroke_linejoin: "round",
-                            path { d: "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" }
-                        }
-                        if wish_count > 0 {
-                            span { class: "ll-bottom-badge", "{wish_count}" }
-                        }
-                    }
-                    span { class: "ll-bottom-label", "Wishlist" }
+                    span { class: "ll-bottom-label", "Category" }
                 }
                 Link {
                     to: Route::Profile {},

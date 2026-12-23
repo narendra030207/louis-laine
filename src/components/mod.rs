@@ -1,15 +1,16 @@
 pub mod auth_prompt;
 pub mod cart_drawer;
+pub mod category;
 pub mod checkout;
 pub mod contacts;
 pub mod hero_bg;
 pub mod home;
+pub mod lux;
 pub mod privacy_policy;
 pub mod product_card;
 pub mod product_detail;
 pub mod profile;
 pub mod region_modal;
-pub mod shop;
 pub mod state;
 pub mod terms;
 pub mod wishlist;

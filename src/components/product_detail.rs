@@ -24,7 +24,7 @@ pub fn ProductDetail(id: usize) -> Element {
             main { class: "shop-page", style: "text-align: center; padding: 120px 24px;",
                 h1 { class: "section-title", "Garment Not Found" }
                 p { class: "section-desc", style: "margin: 14px auto 24px;", "This piece may have been archived." }
-                Link { to: Route::Shop {}, class: "btn-gold", "Back to Shop" }
+                Link { to: Route::CategoryPage {}, class: "btn-gold", "Back to Categories" }
             }
         };
     };
@@ -51,7 +51,7 @@ pub fn ProductDetail(id: usize) -> Element {
             div { class: "pdp-breadcrumb",
                 Link { to: Route::Home {}, "Home" }
                 span { "/" }
-                Link { to: Route::ShopCategory { category: product.category.slug().to_string() }, "{product.category.label()}" }
+                Link { to: Route::CategoryFilter { category: product.category.slug().to_string() }, "{product.category.label()}" }
                 span { "/" }
                 span { style: "color: var(--ink-primary);", "{product.name}" }
             }
