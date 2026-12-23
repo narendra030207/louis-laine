@@ -84,7 +84,7 @@ pub fn PrivacyPolicy() -> Element {
                     "Data Retention & Your Rights"
                 }
                 p { class: "legal-text",
-                    "You may sign out at any time from the account page (/login) to remove your local session, or clear your browser's site data to erase all locally stored preferences. Depending on your jurisdiction, you may have rights to access, correct, or delete personal data associated with your account."
+                    "You may sign out at any time from the account menu to remove your local session, or clear your browser's site data to erase all locally stored preferences. Depending on your jurisdiction, you may have rights to access, correct, or delete personal data associated with your account."
                 }
             }
 

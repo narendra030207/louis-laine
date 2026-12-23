@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 
+use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::hero_bg::start_hero_bg;
 use crate::components::product_card::ProductCard;
 use crate::components::state::{add_to_cart, Category, StoreState, CATALOG};
@@ -11,6 +12,7 @@ use crate::Route;
 #[component]
 pub fn Home() -> Element {
     let store = use_context::<Signal<StoreState>>();
+    let mut auth_modal = use_context::<AuthModalSignal>();
     let nav = use_navigator();
     let stop_flag = use_signal(|| Rc::new(RefCell::new(false)));
     let mut hero_color_idx = use_signal(|| 0usize);
@@ -49,11 +51,6 @@ pub fn Home() -> Element {
             }
 
             div { class: "hero-content",
-                div { class: "hero-eyebrow",
-                    span { class: "ll-dot-live" }
-                    "Ready-to-Wear • Autumn / Winter 2027"
-                }
-
                 h1 { class: "hero-title",
                     "Curated "
                     em { "Everyday" }
@@ -86,7 +83,18 @@ pub fn Home() -> Element {
                         div { class: "hero-metric-lbl", "Effortless Returns" }
                     }
                     div {
-                        div { class: "hero-metric-val", "4.5 ★" }
+                        div {
+                            class: "hero-metric-val",
+                            style: "display: inline-flex; align-items: center; gap: 5px;",
+                            "4.5"
+                            svg {
+                                width: "16",
+                                height: "16",
+                                view_box: "0 0 24 24",
+                                fill: "currentColor",
+                                path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                            }
+                        }
                         div { class: "hero-metric-lbl", "Verified Reviews" }
                     }
                 }
@@ -95,7 +103,18 @@ pub fn Home() -> Element {
             div { class: "hero-stage hero-product-stage",
                 div { class: "hero-prod-badge-row",
                     span { class: "prod-badge", "Featured Drop" }
-                    span { class: "prod-rating", "★ {hero_item.rating:.1} ({hero_item.reviews})" }
+                    span {
+                        class: "prod-rating",
+                        style: "display: inline-flex; align-items: center; gap: 3px;",
+                        svg {
+                            width: "12",
+                            height: "12",
+                            view_box: "0 0 24 24",
+                            fill: "currentColor",
+                            path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                        }
+                        "{hero_item.rating:.1} ({hero_item.reviews})"
+                    }
                 }
 
                 div {
@@ -243,6 +262,138 @@ pub fn Home() -> Element {
             }
         }
 
+        // Verified Client Ratings & Reviews Section
+        section { class: "section-wrap ratings-section",
+            div { class: "section-header",
+                div {
+                    div { class: "section-eyebrow", "Client Voices" }
+                    h2 { class: "section-title", "Verified Ratings & Reviews" }
+                }
+                span { class: "ratings-total-pill", "Based on 1,240+ Verified Orders" }
+            }
+
+            div { class: "ratings-overview",
+                div { class: "ratings-score-block",
+                    div { class: "ratings-big-score", "4.5" }
+                    div { class: "ratings-stars-row",
+                        for _ in 0..4 {
+                            svg {
+                                width: "18",
+                                height: "18",
+                                view_box: "0 0 24 24",
+                                fill: "currentColor",
+                                path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                            }
+                        }
+                        svg {
+                            width: "18",
+                            height: "18",
+                            view_box: "0 0 24 24",
+                            fill: "currentColor",
+                            style: "opacity: 0.45;",
+                            path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                        }
+                    }
+                    div { class: "ratings-score-sub", "Out of 5.0 Stars" }
+                }
+
+                div { class: "ratings-bars",
+                    for (label, pct) in [("5", 72), ("4", 18), ("3", 6), ("2", 3), ("1", 1)] {
+                        div { class: "ratings-bar-row",
+                            span { class: "ratings-bar-label", "{label}★" }
+                            div { class: "ratings-bar-track",
+                                div {
+                                    class: "ratings-bar-fill",
+                                    style: "width: {pct}%;",
+                                }
+                            }
+                            span { class: "ratings-bar-pct", "{pct}%" }
+                        }
+                    }
+                }
+            }
+
+            div { class: "reviews-grid",
+                for (author, city, item, quote) in [
+                    (
+                        "Aarav Mehta",
+                        "New Delhi",
+                        "Atelier Cropped Wool Jacket",
+                        "Impeccable drape and weight. The brushed wool finish feels genuinely bespoke straight out of the garment box.",
+                    ),
+                    (
+                        "Ananya Sharma",
+                        "Mumbai",
+                        "Oxford Tailored Full-Sleeve Shirt",
+                        "Crisp collar roll and zero transparency. Easily the sharpest everyday Oxford shirt in my wardrobe.",
+                    ),
+                    (
+                        "Rohan Kapoor",
+                        "Bengaluru",
+                        "Heavyweight Boxy T-Shirt",
+                        "Dense 280 GSM cotton that holds its boxy silhouette wash after wash. Fast, complimentary delivery too.",
+                    ),
+                ] {
+                    article { class: "review-card",
+                        div { class: "review-card-top",
+                            div { class: "review-stars",
+                                for _ in 0..5 {
+                                    svg {
+                                        width: "13",
+                                        height: "13",
+                                        view_box: "0 0 24 24",
+                                        fill: "currentColor",
+                                        path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                                    }
+                                }
+                            }
+                            span { class: "review-verified", "Verified Buyer" }
+                        }
+                        p { class: "review-quote", "\"{quote}\"" }
+                        div { class: "review-meta",
+                            span { class: "review-author", "{author} • {city}" }
+                            span { class: "review-item", "{item}" }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Get it on Google Play section — rendered ONLY on Web (hidden inside mobile WebView app)
+        if cfg!(target_arch = "wasm32") {
+            section { class: "section-wrap play-store-section",
+                div { class: "play-store-banner",
+                    div { class: "play-store-copy",
+                        div { class: "section-eyebrow", "Mobile App" }
+                        h2 { class: "play-store-title", "Shop LOUIS LAINE on Android" }
+                        p { class: "play-store-desc",
+                            "Get instant access to numbered small-batch drops, saved wishlist pieces, and effortless checkout on your phone."
+                        }
+                    }
+                    a {
+                        href: "https://play.google.com/store/apps/details?id=com.louislaine",
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        class: "play-store-badge",
+                        aria_label: "Get it on Google Play",
+                        svg {
+                            width: "26",
+                            height: "26",
+                            view_box: "0 0 512 512",
+                            path { d: "M325.3 234.3L104.6 13l280.8 161.2-60.1 60.1z", fill: "#34A853" }
+                            path { d: "M47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0z", fill: "#4285F4" }
+                            path { d: "M472.2 225.6l-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8z", fill: "#FBBC04" }
+                            path { d: "M104.6 499l280.8-161.2-60.1-60.1L104.6 499z", fill: "#EA4335" }
+                        }
+                        div { class: "play-store-badge-text",
+                            span { class: "play-store-badge-sub", "GET IT ON" }
+                            span { class: "play-store-badge-main", "Google Play" }
+                        }
+                    }
+                }
+            }
+        }
+
         footer { class: "ll-footer",
             span { "© 2027 LOUIS LAINE — Ready-to-Wear E-Commerce" }
             div { class: "ll-footer-links",
@@ -251,7 +402,13 @@ pub fn Home() -> Element {
                 Link { to: Route::Contact {}, class: "ll-footer-link", "Contact" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }
-                Link { to: Route::Login {}, class: "ll-footer-link", "Account" }
+                button {
+                    r#type: "button",
+                    class: "ll-footer-link",
+                    style: "background: none; border: none; padding: 0; font: inherit; cursor: pointer;",
+                    onclick: move |_| auth_modal.0.set(true),
+                    "Account"
+                }
             }
         }
     }

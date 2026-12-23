@@ -7,7 +7,6 @@ use components::cart_drawer::CartDrawer;
 use components::checkout::Checkout;
 use components::contacts::Contact;
 use components::home::Home;
-use components::login::Login;
 use components::privacy_policy::PrivacyPolicy;
 use components::product_detail::ProductDetail;
 use components::region_modal::RegionModal;
@@ -32,8 +31,6 @@ pub enum Route {
     Wishlist {},
     #[route("/checkout")]
     Checkout {},
-    #[route("/login")]
-    Login {},
     #[route("/privacy-policy")]
     PrivacyPolicy {},
     #[route("/terms-and-conditions")]
@@ -221,42 +218,35 @@ fn App() -> Element {
             (function waitForStylesAndReveal() {
                 if (window.__louisRevealStarted) return;
                 window.__louisRevealStarted = true;
-                const minDelay = new Promise((r) => setTimeout(r, 320));
+                const minDelay = new Promise((r) => setTimeout(r, 260));
                 const stylesReady = new Promise((resolve) => {
+                    let attempts = 0;
                     const check = () => {
+                        attempts += 1;
                         const links = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
-                        if (links.length === 0) {
-                            resolve();
-                            return;
-                        }
-                        const pending = links.filter((l) => !l.sheet);
-                        if (pending.length === 0) {
-                            resolve();
-                            return;
-                        }
-                        let remaining = pending.length;
-                        const done = () => {
-                            remaining -= 1;
-                            if (remaining <= 0) resolve();
-                        };
-                        pending.forEach((l) => {
-                            l.addEventListener('load', done, { once: true });
-                            l.addEventListener('error', done, { once: true });
+                        const allLoaded = links.length >= 2 && links.every((l) => {
+                            try { return !!l.sheet && l.sheet.cssRules.length > 0; } catch(_) { return !!l.sheet; }
                         });
+                        if (allLoaded || attempts > 120) {
+                            resolve();
+                            return;
+                        }
+                        requestAnimationFrame(check);
                     };
-                    // Wait one frame for Dioxus to inject <link> tags into <head>
-                    requestAnimationFrame(() => requestAnimationFrame(check));
-                    // Hard safety cap so preloader can never hang forever
-                    setTimeout(resolve, 3500);
+                    requestAnimationFrame(check);
+                    setTimeout(resolve, 4500);
                 });
                 Promise.all([minDelay, stylesReady]).then(() => {
                     requestAnimationFrame(() => {
                         requestAnimationFrame(() => {
+                            window.__louisStylesReady = true;
                             document.body.classList.add('app-loaded');
                             setTimeout(() => {
                                 const loader = document.getElementById('preloader');
                                 if (loader) loader.remove();
-                            }, 480);
+                                const mobileLoader = document.getElementById('ll-mobile-splash');
+                                if (mobileLoader) mobileLoader.remove();
+                            }, 320);
                         });
                     });
                 });
@@ -268,8 +258,31 @@ fn App() -> Element {
     rsx! {
         document::Title { "LOUIS LAINE — Ready-to-Wear Fashion" }
         document::Link { rel: "icon", r#type: "image/svg+xml", href: "/favicon.svg?v=3" }
+        // Critical anti-FOUC inline CSS so mobile WebView never flashes unstyled HTML
+        document::Style {
+            r#"
+            html, body {{ margin: 0; padding: 0; background: #070709; }}
+            @media (prefers-color-scheme: light) {{ html, body {{ background: #f4efe6; }} }}
+            .app-shell {{ opacity: 0; visibility: hidden; transition: opacity 0.25s ease; }}
+            body.app-loaded .app-shell {{ opacity: 1; visibility: visible; }}
+            #ll-mobile-splash {{
+                position: fixed; inset: 0; z-index: 99999;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                background: #070709; color: #d4a644; font-family: Georgia, serif;
+                transition: opacity 0.25s ease;
+            }}
+            @media (prefers-color-scheme: light) {{
+                #ll-mobile-splash {{ background: #f4efe6; color: #8a641d; }}
+            }}
+            body.app-loaded #ll-mobile-splash {{ opacity: 0; pointer-events: none; }}
+            "#
+        }
         document::Stylesheet { rel: "stylesheet", href: MAIN_CSS }
         document::Stylesheet { rel: "stylesheet", href: TAILWIND_CSS }
+        div { id: "ll-mobile-splash",
+            div { style: "font-size: 38px; letter-spacing: 0.14em; font-weight: 600;", "LL" }
+            div { style: "margin-top: 8px; font-size: 11px; letter-spacing: 0.34em; opacity: 0.8;", "LOUIS LAINE" }
+        }
         div { class: "app-shell",
             Router::<Route> {}
         }
@@ -315,6 +328,26 @@ fn Navbar() -> Element {
         current_route,
         Route::Shop {} | Route::ShopCategory { .. } | Route::ProductDetail { .. }
     );
+    let is_legal_page = matches!(current_route, Route::PrivacyPolicy {} | Route::Terms {});
+
+    // Sync Dioxus Router (MemoryHistory on mobile WebView) with Android Back button
+    let can_go_back_now = nav.can_go_back();
+    let _ = document::eval(&format!(
+        "window.__louisCanGoBack = {};",
+        if can_go_back_now { "true" } else { "false" }
+    ));
+    use_effect(move || {
+        spawn(async move {
+            let mut eval = document::eval(
+                "window.addEventListener('louis-android-back', () => dioxus.send('back'));",
+            );
+            while let Ok(msg) = eval.recv::<String>().await {
+                if msg == "back" && nav.can_go_back() {
+                    nav.go_back();
+                }
+            }
+        });
+    });
     let bag_count = store().cart_count();
     let wish_count = store().wishlist.len();
 
@@ -352,35 +385,38 @@ fn Navbar() -> Element {
                 }
             }
 
-            nav { class: "ll-nav-links",
-                Link {
-                    to: Route::Home {},
-                    class: if is_home { "ll-nav-link active" } else { "ll-nav-link" },
-                    "Home"
-                }
-                Link {
-                    to: Route::Shop {},
-                    class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
-                    "Shop"
-                }
-                Link {
-                    to: Route::Wishlist {},
-                    class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
-                    if wish_count > 0 {
-                        "Wishlist ({wish_count})"
-                    } else {
-                        "Wishlist"
+            if !is_legal_page {
+                nav { class: "ll-nav-links ll-desktop-links",
+                    Link {
+                        to: Route::Home {},
+                        class: if is_home { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Home"
+                    }
+                    Link {
+                        to: Route::Shop {},
+                        class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Shop"
+                    }
+                    Link {
+                        to: Route::Wishlist {},
+                        class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
+                        if wish_count > 0 {
+                            "Wishlist ({wish_count})"
+                        } else {
+                            "Wishlist"
+                        }
                     }
                 }
             }
 
             div { class: "ll-nav-actions",
-                // Country Selector Pill
+                // Country / Currency Circular Icon Button
                 button {
                     r#type: "button",
-                    class: "btn-chip",
+                    class: "pwa-icon-btn",
                     title: "Select Country",
-                    style: "font-family: var(--font-mono); font-size: 11px; padding: 7px 11px; white-space: nowrap;",
+                    aria_label: "Select Country",
+                    style: "font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; line-height: 1; padding: 0;",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
                     "{store().country_code}"
                 }
@@ -416,9 +452,7 @@ fn Navbar() -> Element {
                         r#type: "button",
                         class: "ll-user-pill",
                         title: "Account",
-                        onclick: move |_| {
-                            nav.push(Route::Login {});
-                        },
+                        onclick: move |_| auth_modal.0.set(true),
                         if let Some(pic) = user.picture.clone() {
                             img {
                                 src: "{pic}",
@@ -434,9 +468,22 @@ fn Navbar() -> Element {
                 } else {
                     button {
                         r#type: "button",
-                        class: "ll-login-btn",
+                        class: "pwa-icon-btn",
+                        title: "Login",
+                        aria_label: "Login",
                         onclick: move |_| auth_modal.0.set(true),
-                        "Login"
+                        svg {
+                            width: "18",
+                            height: "18",
+                            view_box: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            stroke_width: "1.9",
+                            stroke_linecap: "round",
+                            stroke_linejoin: "round",
+                            path { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }
+                            circle { cx: "12", cy: "7", r: "4" }
+                        }
                     }
                 }
 
@@ -463,6 +510,33 @@ fn Navbar() -> Element {
         CartDrawer {}
         RegionModal {}
         AuthPrompt {}
+
+        // Mobile/tablet sub-navbar that scrolls with the page (hidden on desktop & legal pages)
+        if !is_legal_page {
+            div { class: "ll-mobile-subnav",
+                nav { class: "ll-nav-links",
+                    Link {
+                        to: Route::Home {},
+                        class: if is_home { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Home"
+                    }
+                    Link {
+                        to: Route::Shop {},
+                        class: if is_shop_active { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Shop"
+                    }
+                    Link {
+                        to: Route::Wishlist {},
+                        class: if is_wish { "ll-nav-link active" } else { "ll-nav-link" },
+                        if wish_count > 0 {
+                            "Wishlist ({wish_count})"
+                        } else {
+                            "Wishlist"
+                        }
+                    }
+                }
+            }
+        }
 
         Outlet::<Route> {}
     }

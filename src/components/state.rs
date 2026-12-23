@@ -95,7 +95,7 @@ pub struct Product {
     pub category: Category,
     #[allow(dead_code)]
     pub kind: GarmentKind,
-    pub image: &'static str,
+    pub image: Asset,
     pub price: u32,
     pub stock: u32,
     pub rating: f32,
@@ -256,6 +256,19 @@ const KNIT_COLORS: [ProductColor; 4] = [
     },
 ];
 
+const IMG_TSHIRT_BOXY: Asset = asset!("/public/products/tshirt-boxy.jpg");
+const IMG_TSHIRT_SUPIMA: Asset = asset!("/public/products/tshirt-supima.jpg");
+const IMG_HALFSHIRT_LINEN: Asset = asset!("/public/products/halfshirt-linen.jpg");
+const IMG_HALFSHIRT_KNIT: Asset = asset!("/public/products/halfshirt-knit.jpg");
+const IMG_FULLSHIRT_OXFORD: Asset = asset!("/public/products/fullshirt-oxford.jpg");
+const IMG_FULLSHIRT_POPLIN: Asset = asset!("/public/products/fullshirt-poplin.jpg");
+const IMG_JEANS_SELVEDGE: Asset = asset!("/public/products/jeans-selvedge.jpg");
+const IMG_JEANS_SLIM_BLACK: Asset = asset!("/public/products/jeans-slim-black.jpg");
+const IMG_TROUSERS_PLEATED: Asset = asset!("/public/products/trousers-pleated.jpg");
+const IMG_JACKET_WOOL: Asset = asset!("/public/products/jacket-wool.jpg");
+const IMG_POLO_MERINO: Asset = asset!("/public/products/polo-merino.jpg");
+const IMG_HOODIE_HEAVY: Asset = asset!("/public/products/hoodie-heavy.jpg");
+
 pub const CATALOG: [Product; 12] = [
     Product {
         id: 1,
@@ -264,8 +277,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "280 GSM Combed Cotton • Couture Edition",
         category: Category::TShirts,
         kind: GarmentKind::TShirt,
-        image: "/products/tshirt-boxy.jpg",
-        price: 12000,
+        image: IMG_TSHIRT_BOXY,
+        price: 11999,
         stock: 4,
         rating: 4.7,
         reviews: 412,
@@ -283,8 +296,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Silky Interlock Knit • Private Reserve",
         category: Category::TShirts,
         kind: GarmentKind::TShirt,
-        image: "/products/tshirt-supima.jpg",
-        price: 10000,
+        image: IMG_TSHIRT_SUPIMA,
+        price: 9999,
         stock: 6,
         rating: 4.3,
         reviews: 289,
@@ -302,8 +315,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "European Flax Linen • Riviera Capsule",
         category: Category::HalfShirts,
         kind: GarmentKind::HalfShirt,
-        image: "/products/halfshirt-linen.jpg",
-        price: 16500,
+        image: IMG_HALFSHIRT_LINEN,
+        price: 16499,
         stock: 3,
         rating: 4.6,
         reviews: 198,
@@ -321,8 +334,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Mercerized Cotton Jacquard • Atelier Knit",
         category: Category::HalfShirts,
         kind: GarmentKind::HalfShirt,
-        image: "/products/halfshirt-knit.jpg",
-        price: 18000,
+        image: IMG_HALFSHIRT_KNIT,
+        price: 17999,
         stock: 5,
         rating: 4.2,
         reviews: 134,
@@ -340,8 +353,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Crisp Two-Ply Cotton • Maison Signature",
         category: Category::FullShirts,
         kind: GarmentKind::FullShirt,
-        image: "/products/fullshirt-oxford.jpg",
-        price: 21500,
+        image: IMG_FULLSHIRT_OXFORD,
+        price: 21499,
         stock: 3,
         rating: 4.9,
         reviews: 356,
@@ -359,8 +372,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Egyptian Stretch Twill • Executive Edit",
         category: Category::FullShirts,
         kind: GarmentKind::FullShirt,
-        image: "/products/fullshirt-poplin.jpg",
-        price: 19500,
+        image: IMG_FULLSHIRT_POPLIN,
+        price: 19499,
         stock: 7,
         rating: 4.4,
         reviews: 171,
@@ -378,8 +391,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "13.5 oz Japanese Denim • Heritage Loom",
         category: Category::Jeans,
         kind: GarmentKind::Jeans,
-        image: "/products/jeans-selvedge.jpg",
-        price: 28000,
+        image: IMG_JEANS_SELVEDGE,
+        price: 27999,
         stock: 2,
         rating: 4.8,
         reviews: 512,
@@ -397,8 +410,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "12 oz Comfort Denim • Noir Reserve",
         category: Category::Jeans,
         kind: GarmentKind::Jeans,
-        image: "/products/jeans-slim-black.jpg",
-        price: 24000,
+        image: IMG_JEANS_SLIM_BLACK,
+        price: 23999,
         stock: 5,
         rating: 4.1,
         reviews: 274,
@@ -416,8 +429,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Brushed Cotton Gabardine • Tailored Line",
         category: Category::Trousers,
         kind: GarmentKind::Trousers,
-        image: "/products/trousers-pleated.jpg",
-        price: 26500,
+        image: IMG_TROUSERS_PLEATED,
+        price: 26499,
         stock: 4,
         rating: 4.6,
         reviews: 164,
@@ -435,8 +448,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Italian Wool Melton • Limited Edition",
         category: Category::Jackets,
         kind: GarmentKind::Jacket,
-        image: "/products/jacket-wool.jpg",
-        price: 48000,
+        image: IMG_JACKET_WOOL,
+        price: 47999,
         stock: 2,
         rating: 4.9,
         reviews: 142,
@@ -454,8 +467,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "Extra-Fine 16-Gauge Wool • Heritage Knit",
         category: Category::Knitwear,
         kind: GarmentKind::Polo,
-        image: "/products/polo-merino.jpg",
-        price: 22000,
+        image: IMG_POLO_MERINO,
+        price: 21999,
         stock: 6,
         rating: 4.3,
         reviews: 203,
@@ -473,8 +486,8 @@ pub const CATALOG: [Product; 12] = [
         subtitle: "460 GSM French Terry • Signature Fleece",
         category: Category::Knitwear,
         kind: GarmentKind::Hoodie,
-        image: "/products/hoodie-heavy.jpg",
-        price: 29500,
+        image: IMG_HOODIE_HEAVY,
+        price: 29499,
         stock: 3,
         rating: 4.7,
         reviews: 328,

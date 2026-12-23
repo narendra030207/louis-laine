@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::product_card::ProductCard;
 use crate::components::state::{Category, CATALOG};
 use crate::Route;
@@ -57,6 +58,7 @@ fn ShopContent(initial_slug: String) -> Element {
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
     let mut sort_open = use_signal(|| false);
+    let mut auth_modal = use_context::<AuthModalSignal>();
 
     use_effect(move || {
         active_cat.set(parse_cat(&initial_slug));
@@ -271,7 +273,13 @@ fn ShopContent(initial_slug: String) -> Element {
                 Link { to: Route::Contact {}, class: "ll-footer-link", "Contact" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }
-                Link { to: Route::Login {}, class: "ll-footer-link", "Account" }
+                button {
+                    r#type: "button",
+                    class: "ll-footer-link",
+                    style: "background: none; border: none; padding: 0; font: inherit; cursor: pointer;",
+                    onclick: move |_| auth_modal.0.set(true),
+                    "Account"
+                }
             }
         }
     }

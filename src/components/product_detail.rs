@@ -76,7 +76,18 @@ pub fn ProductDetail(id: usize) -> Element {
                 div { class: "pdp-info",
                     div { class: "prod-top-row",
                         span { class: "prod-cat", "{product.category.label()}" }
-                        span { class: "prod-rating", "★ {product.rating:.1} • {product.reviews} reviews" }
+                        span {
+                            class: "prod-rating",
+                            style: "display: inline-flex; align-items: center; gap: 4px;",
+                            svg {
+                                width: "12",
+                                height: "12",
+                                view_box: "0 0 24 24",
+                                fill: "currentColor",
+                                path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                            }
+                            "{product.rating:.1} • {product.reviews} reviews"
+                        }
                     }
 
                     h1 { class: "pdp-title", "{product.name}" }

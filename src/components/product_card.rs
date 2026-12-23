@@ -194,7 +194,18 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
             div { class: "prod-body",
                 div { class: "prod-top-row",
                     span { class: "prod-cat", "{product.category.short_label()}" }
-                    span { class: "prod-rating", "★ {product.rating:.1} ({product.reviews})" }
+                    span {
+                        class: "prod-rating",
+                        style: "display: inline-flex; align-items: center; gap: 3px;",
+                        svg {
+                            width: "11",
+                            height: "11",
+                            view_box: "0 0 24 24",
+                            fill: "currentColor",
+                            path { d: "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z" }
+                        }
+                        "{product.rating:.1} ({product.reviews})"
+                    }
                 }
 
                 h3 { class: "prod-title", "{product.name}" }

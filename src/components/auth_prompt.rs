@@ -83,7 +83,20 @@ pub fn AuthFormBody(
                             return 'err\n' + String(e);
                         }
                     }
-                    return 'err\nGoogle Sign-In is still loading. Please try again.';
+                    // Mobile WebView does not load index.html: open Google OAuth in the external system browser
+                    // (Google blocks embedded WebViews with 403 disallowed_useragent per OAuth 2.0 policy).
+                    if (typeof window.__louisOpenExternalUrl === 'function') {
+                        const cid = '567971320088-4pj8n1r94hj7t453o17r6i31opm3h5he.apps.googleusercontent.com';
+                        const redir = encodeURIComponent('https://louis-laine.vercel.app/');
+                        const oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=token'
+                            + '&client_id=' + encodeURIComponent(cid)
+                            + '&redirect_uri=' + redir
+                            + '&scope=' + encodeURIComponent('openid email profile')
+                            + '&prompt=select_account';
+                        window.__louisOpenExternalUrl(oauthUrl);
+                        return 'redirect';
+                    }
+                    return 'err\nGoogle Sign-In requires the web app or native Android Credential Manager. Please sign in with Email below.';
                 })();
             "#;
             if let Ok(res) = document::eval(js).await {
@@ -442,11 +455,6 @@ pub fn AuthPrompt() -> Element {
 
     rsx! {
         div {
-            class: "auth-backdrop",
-            onclick: close_modal,
-        }
-
-        div {
             class: "auth-popup-anchor",
             onclick: move |e| e.stop_propagation(),
 
@@ -519,14 +527,46 @@ pub fn AuthPrompt() -> Element {
                     }
                 }
 
-                AuthFormBody {
-                    on_success: move |user: AuthUser| {
-                        auth_user.0.set(Some(user));
-                        auth_modal.0.set(false);
-                    },
-                    on_navigate: move |_| {
-                        auth_modal.0.set(false);
-                    },
+                if let Some(user) = auth_user.0() {
+                    div { class: "auth-signed-in-panel", style: "display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 8px 6px; gap: 12px;",
+                        if let Some(pic) = user.picture.clone() {
+                            img {
+                                src: "{pic}",
+                                alt: "{user.name}",
+                                style: "width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold);",
+                            }
+                        } else {
+                            div {
+                                style: "width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold-dim); border: 1.5px solid var(--gold); color: var(--gold-bright); font-family: var(--font-serif); font-size: 24px;",
+                                "{user.initials()}"
+                            }
+                        }
+                        div {
+                            h3 { class: "auth-title", style: "margin: 0;", "{user.name}" }
+                            p { class: "auth-subtitle", style: "margin: 4px 0 0;", "{user.email}" }
+                        }
+                        button {
+                            r#type: "button",
+                            class: "btn-ghost",
+                            style: "width: 100%; margin-top: 8px; padding: 11px 18px;",
+                            onclick: move |_| {
+                                let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
+                                auth_user.0.set(None);
+                                auth_modal.0.set(false);
+                            },
+                            "Sign Out"
+                        }
+                    }
+                } else {
+                    AuthFormBody {
+                        on_success: move |user: AuthUser| {
+                            auth_user.0.set(Some(user));
+                            auth_modal.0.set(false);
+                        },
+                        on_navigate: move |_| {
+                            auth_modal.0.set(false);
+                        },
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::state::StoreState;
 use crate::Route;
 
@@ -7,6 +8,7 @@ use crate::Route;
 #[component]
 pub fn Contact() -> Element {
     let mut store = use_context::<Signal<StoreState>>();
+    let mut auth_modal = use_context::<AuthModalSignal>();
     let mut full_name = use_signal(String::new);
     let mut email = use_signal(String::new);
     let mut topic = use_signal(|| "Order Inquiry".to_string());
@@ -255,7 +257,13 @@ pub fn Contact() -> Element {
                 Link { to: Route::Wishlist {}, class: "ll-footer-link", "Wishlist" }
                 Link { to: Route::PrivacyPolicy {}, class: "ll-footer-link", "Privacy Policy" }
                 Link { to: Route::Terms {}, class: "ll-footer-link", "Terms & Conditions" }
-                Link { to: Route::Login {}, class: "ll-footer-link", "Account" }
+                button {
+                    r#type: "button",
+                    class: "ll-footer-link",
+                    style: "background: none; border: none; padding: 0; font: inherit; cursor: pointer;",
+                    onclick: move |_| auth_modal.0.set(true),
+                    "Account"
+                }
             }
         }
     }
