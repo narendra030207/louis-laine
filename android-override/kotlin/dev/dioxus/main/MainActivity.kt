@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -23,9 +24,42 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.annotation.Keep
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 typealias BuildConfig = com.louislaine.BuildConfig
+
+private const val GOOGLE_WEB_CLIENT_ID =
+    "567971320088-4pj8n1r94hj7t453o17r6i31opm3h5he.apps.googleusercontent.com"
+
+private const val BRIDGE_SETUP_JS = """
+window.__louisOpenExternalUrl = function(u) {
+    if (window.LouisAndroidBridge) { window.LouisAndroidBridge.openUrl(u); }
+};
+if (!window.__louisNativeGoogleSignIn) {
+    window.__louisNativeGoogleSignIn = function() {
+        return new Promise(function(resolve, reject) {
+            window.__louisNativeGoogleResolve = resolve;
+            window.__louisNativeGoogleReject = reject;
+            if (window.LouisAndroidBridge) {
+                window.LouisAndroidBridge.signInWithGoogle();
+            } else {
+                reject('Native Android bridge unavailable');
+            }
+        });
+    };
+}
+"""
 
 class MainActivity : WryActivity() {
     private var appWebView: WebView? = null
@@ -34,7 +68,8 @@ class MainActivity : WryActivity() {
     private var splashDismissed = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    inner class ExternalBrowserBridge {
+    inner class LouisAndroidBridge {
+        @Keep
         @JavascriptInterface
         fun openUrl(url: String) {
             mainHandler.post {
@@ -45,6 +80,88 @@ class MainActivity : WryActivity() {
                 } catch (_: Exception) {
                 }
             }
+        }
+
+        @Keep
+        @JavascriptInterface
+        fun signInWithGoogle() {
+            lifecycleScope.launch {
+                try {
+                    val cm = CredentialManager.create(this@MainActivity)
+                    val googleIdOption = GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                        .setAutoSelectEnabled(false)
+                        .build()
+                    val request = GetCredentialRequest.Builder()
+                        .addCredentialOption(googleIdOption)
+                        .build()
+                    val result = try {
+                        cm.getCredential(this@MainActivity, request)
+                    } catch (_: NoCredentialException) {
+                        val signInBtnOption = GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID).build()
+                        val fallbackReq = GetCredentialRequest.Builder()
+                            .addCredentialOption(signInBtnOption)
+                            .build()
+                        cm.getCredential(this@MainActivity, fallbackReq)
+                    }
+
+                    val cred = GoogleIdTokenCredential.createFrom(result.credential.data)
+                    val claims = decodeJwtPayload(cred.idToken)
+                    val email = claims.optString("email").ifEmpty { cred.id }
+                    val name = claims.optString("name")
+                        .ifEmpty { cred.displayName ?: email.substringBefore("@") }
+                    val picture = claims.optString("picture")
+                        .ifEmpty { cred.profilePictureUri?.toString() ?: "" }
+
+                    val payload = JSONObject().apply {
+                        put("email", email)
+                        put("name", name)
+                        put("picture", picture)
+                    }
+                    dispatchGoogleSuccess(payload)
+                } catch (_: GetCredentialCancellationException) {
+                    dispatchGoogleError("Google Sign-In was cancelled.")
+                } catch (_: NoCredentialException) {
+                    dispatchGoogleError(
+                        "No Google account or Android OAuth client found for com.louislaine. Add your Android OAuth client (package com.louislaine) in Google Cloud Console."
+                    )
+                } catch (e: Exception) {
+                    val msg = e.message?.take(220) ?: "Google Sign-In failed on this device."
+                    dispatchGoogleError(msg)
+                }
+            }
+        }
+    }
+
+    private fun decodeJwtPayload(jwt: String): JSONObject {
+        return try {
+            val parts = jwt.split(".")
+            if (parts.size < 2) return JSONObject()
+            val decoded = String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+            JSONObject(decoded)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+    }
+
+    private fun dispatchGoogleSuccess(user: JSONObject) {
+        val jsonLiteral = user.toString()
+        mainHandler.post {
+            appWebView?.evaluateJavascript(
+                "if(window.__louisNativeGoogleResolve){ const r=window.__louisNativeGoogleResolve; window.__louisNativeGoogleResolve=null; window.__louisNativeGoogleReject=null; r($jsonLiteral); }",
+                null,
+            )
+        }
+    }
+
+    private fun dispatchGoogleError(message: String) {
+        val quoted = JSONObject.quote(message)
+        mainHandler.post {
+            appWebView?.evaluateJavascript(
+                "if(window.__louisNativeGoogleReject){ const rej=window.__louisNativeGoogleReject; window.__louisNativeGoogleResolve=null; window.__louisNativeGoogleReject=null; rej($quoted); }",
+                null,
+            )
         }
     }
 
@@ -62,11 +179,8 @@ class MainActivity : WryActivity() {
         val bg = if (isDarkMode()) "#080709" else "#f8f5ef"
         webView.setBackgroundColor(Color.parseColor(bg))
         webView.alpha = 0f
-        webView.addJavascriptInterface(ExternalBrowserBridge(), "LouisAndroidBridge")
-        webView.evaluateJavascript(
-            "window.__louisOpenExternalUrl = function(u){ if(window.LouisAndroidBridge){ window.LouisAndroidBridge.openUrl(u); } };",
-            null,
-        )
+        webView.addJavascriptInterface(LouisAndroidBridge(), "LouisAndroidBridge")
+        webView.evaluateJavascript(BRIDGE_SETUP_JS, null)
     }
 
     private fun dp(value: Int): Int {
@@ -209,7 +323,7 @@ class MainActivity : WryActivity() {
                     return
                 }
                 wv.evaluateJavascript(
-                    "window.__louisOpenExternalUrl = function(u){ if(window.LouisAndroidBridge){ window.LouisAndroidBridge.openUrl(u); } }; window.__louisStylesReady === true ? 'ready' : 'wait'"
+                    "$BRIDGE_SETUP_JS; window.__louisStylesReady === true ? 'ready' : 'wait'"
                 ) { raw ->
                     if (raw?.trim('"') == "ready" || elapsed > 6000) {
                         dismissSplash()

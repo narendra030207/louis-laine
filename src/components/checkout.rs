@@ -25,7 +25,7 @@ pub fn Checkout() -> Element {
     let subtotal_str = s.format_price(subtotal);
     let total = s.total(express_shipping());
     let total_str = s.format_price(total);
-    let currency_code = active_country.currency_code;
+    let currency_code = if s.is_inr() { "INR" } else { "USD" };
 
     if let Some(order_id) = placed_order_id() {
         return rsx! {

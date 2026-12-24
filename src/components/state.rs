@@ -836,6 +836,7 @@ pub struct StoreState {
     pub toast: Option<String>,
     pub last_order_id: Option<String>,
     pub country_code: String,
+    pub currency_code: String,
     pub state_name: String,
     pub region_modal_open: bool,
     pub rates: LiveRates,
@@ -850,6 +851,7 @@ impl Default for StoreState {
             toast: None,
             last_order_id: None,
             country_code: "IN".to_string(),
+            currency_code: "INR".to_string(),
             state_name: "Maharashtra".to_string(),
             region_modal_open: false,
             rates: LiveRates::default(),
@@ -862,12 +864,33 @@ impl StoreState {
         find_country(&self.country_code)
     }
 
-    /// Converts a base INR price dynamically into the selected country's live currency.
+    pub fn is_inr(&self) -> bool {
+        self.currency_code.eq_ignore_ascii_case("INR")
+    }
+
+    pub fn currency_symbol(&self) -> &'static str {
+        if self.is_inr() {
+            "₹"
+        } else {
+            "$"
+        }
+    }
+
+    pub fn currency_label(&self) -> &'static str {
+        if self.is_inr() {
+            "Rupees (₹ INR)"
+        } else {
+            "Dollar ($ USD)"
+        }
+    }
+
+    /// Converts a base INR price dynamically into the active currency (INR ₹ or USD $).
     pub fn format_price(&self, inr_amount: u32) -> String {
-        let c = self.country();
-        let rate = self.rates.rate_for(c.currency_code);
+        let code = if self.is_inr() { "INR" } else { "USD" };
+        let sym = self.currency_symbol();
+        let rate = self.rates.rate_for(code);
         let converted = (inr_amount as f64 * rate).round() as u64;
-        format!("{}{}", c.currency_symbol, format_with_commas(converted))
+        format!("{}{}", sym, format_with_commas(converted))
     }
 
     pub fn cart_count(&self) -> u32 {

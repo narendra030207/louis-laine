@@ -13,4 +13,5 @@ pub mod product_detail;
 pub mod region_modal;
 pub mod state;
 pub mod terms;
+pub mod trends;
 pub mod wishlist;

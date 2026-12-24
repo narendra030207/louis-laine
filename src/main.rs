@@ -15,6 +15,7 @@ use components::product_detail::ProductDetail;
 use components::region_modal::RegionModal;
 use components::state::{find_country, StoreState};
 use components::terms::Terms;
+use components::trends::Trends;
 use components::wishlist::Wishlist;
 
 #[derive(Debug, Clone, Routable, PartialEq)]
@@ -29,6 +30,8 @@ pub enum Route {
     CategoryFilter { category: String },
     #[route("/custom")]
     Custom {},
+    #[route("/trends")]
+    Trends {},
     #[route("/product/:id")]
     ProductDetail { id: usize },
     #[route("/wishlist")]
@@ -113,52 +116,65 @@ fn App() -> Element {
         });
     });
 
-    // Restore saved country & state preference from localStorage, or auto-detect via IP (India on localhost)
+    // Restore saved currency (INR/USD) & shipping country, or auto-detect via IP (India -> ₹ INR, worldwide -> $ USD)
     use_effect(move || {
         spawn(async move {
             let js = r#"
+                let savedCur = '';
+                let savedCode = '';
+                let savedSt = '';
                 try {
-                    const savedCode = localStorage.getItem('louis_country') || '';
-                    const savedSt = localStorage.getItem('louis_state') || '';
-                    if (savedCode) return savedCode + '\n' + savedSt;
+                    savedCur = (localStorage.getItem('louis_currency') || '').toUpperCase();
+                    savedCode = (localStorage.getItem('louis_country') || '').toUpperCase();
+                    savedSt = localStorage.getItem('louis_state') || '';
                 } catch(_) {}
 
+                let detected = '';
                 try {
                     const h = (window.location.hostname || '').toLowerCase();
                     const isLocal = (typeof window.__louisIsLoopbackHost === 'function')
                         ? window.__louisIsLoopbackHost(h)
                         : (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost'));
-                    if (isLocal) return 'IN\nMaharashtra';
+                    if (isLocal) detected = 'IN';
                 } catch(_) {}
 
-                try {
-                    const cachedIp = sessionStorage.getItem('louis_ip_country') || '';
-                    if (/^[A-Z]{2}$/.test(cachedIp)) return cachedIp + '\n';
-                } catch(_) {}
-
-                const fetchCode = async (url) => {
+                if (!detected) {
                     try {
-                        const res = await fetch(url, { cache: 'no-store' });
-                        if (!res.ok) return '';
-                        const txt = (await res.text()).trim().toUpperCase();
-                        return /^[A-Z]{2}$/.test(txt) ? txt : '';
-                    } catch(_) {
-                        return '';
-                    }
-                };
-
-                let code = await fetchCode('https://ipapi.co/country/');
-                if (!code) code = await fetchCode('https://get.geojs.io/v1/ip/country.txt');
-                if (code) {
-                    try { sessionStorage.setItem('louis_ip_country', code); } catch(_) {}
-                    return code + '\n';
+                        const cachedIp = (sessionStorage.getItem('louis_ip_country') || '').toUpperCase();
+                        if (/^[A-Z]{2}$/.test(cachedIp)) detected = cachedIp;
+                    } catch(_) {}
                 }
-                return '';
+
+                if (!detected) {
+                    const fetchCode = async (url) => {
+                        try {
+                            const res = await fetch(url, { cache: 'no-store' });
+                            if (!res.ok) return '';
+                            const txt = (await res.text()).trim().toUpperCase();
+                            return /^[A-Z]{2}$/.test(txt) ? txt : '';
+                        } catch(_) {
+                            return '';
+                        }
+                    };
+                    detected = await fetchCode('https://ipapi.co/country/');
+                    if (!detected) detected = await fetchCode('https://get.geojs.io/v1/ip/country.txt');
+                    if (detected) {
+                        try { sessionStorage.setItem('louis_ip_country', detected); } catch(_) {}
+                    }
+                }
+
+                const country = savedCode || detected || 'US';
+                const currency = (savedCur === 'INR' || savedCur === 'USD')
+                    ? savedCur
+                    : (detected === 'IN' ? 'INR' : 'USD');
+
+                return currency + '\n' + country + '\n' + savedSt;
             "#;
             if let Ok(val) = document::eval(js).await {
                 if let Some(raw) = val.as_str() {
                     if !raw.is_empty() {
-                        let mut parts = raw.splitn(2, '\n');
+                        let mut parts = raw.splitn(3, '\n');
+                        let currency = parts.next().unwrap_or("USD");
                         let code = parts.next().unwrap_or("US");
                         let st_saved = parts.next().unwrap_or("");
                         let c = find_country(code);
@@ -168,6 +184,8 @@ fn App() -> Element {
                             st_saved.to_string()
                         };
                         store.with_mut(|s| {
+                            s.currency_code =
+                                if currency == "INR" { "INR" } else { "USD" }.to_string();
                             s.country_code = c.code.to_string();
                             s.state_name = st_final;
                         });
@@ -330,6 +348,7 @@ fn Navbar() -> Element {
     let is_home = current_route == Route::Home {};
     let is_wish = current_route == Route::Wishlist {};
     let is_custom = current_route == Route::Custom {};
+    let is_trends = current_route == Route::Trends {};
     let is_account = current_route == Route::Account {};
     let is_category_active = matches!(
         current_route,
@@ -357,7 +376,7 @@ fn Navbar() -> Element {
     });
     let bag_count = store().cart_count();
     let wish_count = store().wishlist.len();
-    let active_country = find_country(&store().country_code);
+    let currency_sym = store().currency_symbol();
 
     rsx! {
         header { class: "ll-nav",
@@ -411,6 +430,11 @@ fn Navbar() -> Element {
                         "Custom"
                     }
                     Link {
+                        to: Route::Trends {},
+                        class: if is_trends { "ll-nav-link active" } else { "ll-nav-link" },
+                        "Trends"
+                    }
+                    Link {
                         to: Route::Account {},
                         class: if is_account { "ll-nav-link active" } else { "ll-nav-link" },
                         "Account"
@@ -419,7 +443,7 @@ fn Navbar() -> Element {
             }
 
             div { class: "ll-nav-actions",
-                // Country / Currency Circular Icon Button
+                // Currency Circular Icon Button (₹ INR in India / $ USD worldwide)
                 button {
                     r#type: "button",
                     class: "pwa-icon-btn",
@@ -427,7 +451,7 @@ fn Navbar() -> Element {
                     aria_label: "Select Currency",
                     style: "font-family: var(--font-sans); font-size: 15px; font-weight: 600; line-height: 1; padding: 0;",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
-                    "{active_country.currency_symbol}"
+                    "{currency_sym}"
                 }
 
                 // Shopping Bag Icon Button with Live Count Badge
@@ -557,6 +581,22 @@ fn Navbar() -> Element {
                         path { d: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" }
                     }
                     span { class: "ll-bottom-label", "Custom" }
+                }
+                Link {
+                    to: Route::Trends {},
+                    class: if is_trends { "ll-bottom-item active" } else { "ll-bottom-item" },
+                    svg {
+                        width: "21",
+                        height: "21",
+                        view_box: "0 0 24 24",
+                        fill: if is_trends { "currentColor" } else { "none" },
+                        stroke: "currentColor",
+                        stroke_width: "1.9",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        path { d: "M12 2c.6 3.2-1.2 5.1-2.7 6.8C8 10.3 7 11.7 7 14a5 5 0 0 0 10 0c0-3.3-2.2-5.6-3.4-7.4-.5-.8-.9-1.9-1.6-4.6z" }
+                    }
+                    span { class: "ll-bottom-label", "Trends" }
                 }
                 Link {
                     to: Route::Account {},

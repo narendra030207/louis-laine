@@ -89,11 +89,22 @@ pub fn AuthFormBody(
                             return 'err\n' + String(e);
                         }
                     }
-                    // Native Android Google Sign-In hook (if configured via Credential Manager)
+                    // Native Android Google Sign-In via Credential Manager bridge
                     if (typeof window.__louisNativeGoogleSignIn === 'function') {
                         try {
                             const res = await window.__louisNativeGoogleSignIn();
                             if (res && res.email) {
+                                try {
+                                    localStorage.setItem('louis_user_email', res.email);
+                                    localStorage.setItem('louis_user_name', res.name || res.email.split('@')[0]);
+                                    localStorage.setItem('louis_user_provider', 'google');
+                                    if (res.picture) {
+                                        localStorage.setItem('louis_user_picture', res.picture);
+                                    } else {
+                                        localStorage.removeItem('louis_user_picture');
+                                    }
+                                    window.dispatchEvent(new CustomEvent('louis-auth-changed'));
+                                } catch(_) {}
                                 return 'popup\n' + (res.email || '') + '\n' + (res.name || '') + '\n' + (res.picture || '');
                             }
                             return 'err\nGoogle Sign-In was cancelled.';
@@ -101,9 +112,7 @@ pub fn AuthFormBody(
                             return 'err\n' + String(e);
                         }
                     }
-                    // Mobile WebView does not load index.html and Google blocks embedded WebViews
-                    // (403 disallowed_useragent) and unregistered redirect URIs (400 redirect_uri_mismatch).
-                    return 'err\nGoogle Sign-In on Android requires configuring an Android OAuth client (package com.louislaine) in Google Cloud Console. Please sign in with Email below for now.';
+                    return 'err\nGoogle Sign-In is unavailable on this platform. Please sign in with Email below.';
                 })();
             "#;
             if let Ok(res) = document::eval(js).await {

@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::components::auth_prompt::{clear_user_session, AuthModalSignal, AuthUserSignal};
-use crate::components::state::{find_country, StoreState};
+use crate::components::state::StoreState;
 use crate::Route;
 
 /// Modern Material 3 Account & Profile hub (`/account`) matching LOUIS LAINE's MD3 surface language.
@@ -19,9 +19,16 @@ pub fn Account() -> Element {
         let _ = &active_picture;
         avatar_failed.set(false);
     });
-    let country = find_country(&store().country_code);
-    let bag_count = store().cart_count();
-    let wish_count = store().wishlist.len();
+    let st = store();
+    let bag_count = st.cart_count();
+    let wish_count = st.wishlist.len();
+    let currency_sym = st.currency_symbol();
+    let currency_code = if st.is_inr() { "INR" } else { "USD" };
+    let currency_sub = if st.is_inr() {
+        "Rupees • ₹ (INR)"
+    } else {
+        "Dollar • $ (USD)"
+    };
 
     rsx! {
         main { class: "profile-page",
@@ -102,8 +109,8 @@ pub fn Account() -> Element {
                     r#type: "button",
                     class: "profile-stat-card",
                     onclick: move |_| store.with_mut(|s| s.region_modal_open = true),
-                    span { class: "profile-stat-val", "{country.currency_symbol}" }
-                    span { class: "profile-stat-lbl", "{country.currency_code} • Change" }
+                    span { class: "profile-stat-val", "{currency_sym}" }
+                    span { class: "profile-stat-lbl", "{currency_code} • Change" }
                 }
             }
 
@@ -196,8 +203,8 @@ pub fn Account() -> Element {
                             }
                         }
                         div { class: "profile-menu-text",
-                            span { class: "profile-menu-title", "Country & Currency" }
-                            span { class: "profile-menu-sub", "{country.name} • {country.currency_code} ({country.currency_symbol})" }
+                            span { class: "profile-menu-title", "Currency" }
+                            span { class: "profile-menu-sub", "{currency_sub}" }
                         }
                     }
                     span { class: "profile-chevron", "›" }

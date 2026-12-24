@@ -127,6 +127,14 @@
                 return;
               }
 
+              // Wait briefly if Google Identity Services script is still finishing async load
+              if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) {
+                for (let i = 0; i < 18; i++) {
+                  if (window.google && window.google.accounts && window.google.accounts.oauth2) break;
+                  await new Promise(function(r) { setTimeout(r, 200); });
+                }
+              }
+
               // 2. Direct Google Identity Services OAuth2 popup using your Google Client ID
               if (window.google && window.google.accounts && window.google.accounts.oauth2) {
                 const tokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -471,7 +479,7 @@
         }
       }
     </style>
-  <link rel="preload" as="script" href="/./assets/louis-laine-dxh17e47b785c191da.js" crossorigin></head>
+  <link rel="preload" as="script" href="/./assets/louis-laine-dxh7b24c6b09233971f.js" crossorigin></head>
   <body>
     <!-- MODERN SPLASH PRELOADER -->
     <div id="preloader" aria-label="Loading LOUIS LAINE">
@@ -590,6 +598,6 @@
         }
       })();
     </script>
-  <script type="module" async src="/./assets/louis-laine-dxh17e47b785c191da.js"></script>
+  <script type="module" async src="/./assets/louis-laine-dxh7b24c6b09233971f.js"></script>
             </body>
 </html>

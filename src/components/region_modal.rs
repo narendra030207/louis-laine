@@ -1,10 +1,10 @@
 use dioxus::prelude::*;
 
-use crate::components::state::{find_country, StoreState, COUNTRIES};
+use crate::components::state::StoreState;
 
-/// Native Material 3 Country selector dialog with custom Material 3 Exposed Dropdown Menu
-/// and live USD-based global currency rate comparison.
-/// Delivery state selection is kept exclusively on the Checkout page.
+const CURRENCY_OPTIONS: [(&str, &str); 2] = [("INR", "Rupees (₹ INR)"), ("USD", "Dollar ($ USD)")];
+
+/// Native Material 3 Currency selector dialog with two currency options: Rupees (₹ INR) or Dollar ($ USD).
 #[component]
 pub fn RegionModal() -> Element {
     let mut store = use_context::<Signal<StoreState>>();
@@ -15,24 +15,22 @@ pub fn RegionModal() -> Element {
         return rsx! {};
     }
 
-    let active_country = s.country();
     let status_lbl = if s.rates.is_live {
         "Live FX"
     } else {
         "Est. FX"
     };
+    let inr_per_usd = s.rates.per_usd("INR");
 
     let close_modal = move |_| {
         menu_open.set(false);
         store.with_mut(|st| st.region_modal_open = false);
     };
 
-    let persist_country = |code: &str, state: &str| {
-        let code_esc = code.replace('\'', "");
-        let state_esc = state.replace('\'', "");
-        let js = format!(
-            "try {{ localStorage.setItem('louis_country', '{code_esc}'); localStorage.setItem('louis_state', '{state_esc}'); }} catch(_) {{}}"
-        );
+    let persist_currency = |code: &str| {
+        let esc = code.replace('\'', "");
+        let js =
+            format!("try {{ localStorage.setItem('louis_currency', '{esc}'); }} catch(_) {{}}");
         let _ = document::eval(&js);
     };
 
@@ -49,7 +47,7 @@ pub fn RegionModal() -> Element {
                 },
 
                 div { class: "md3-dialog-header",
-                    h3 { id: "md3-country-dialog-title", class: "md3-dialog-title", "Select Country" }
+                    h3 { id: "md3-country-dialog-title", class: "md3-dialog-title", "Select Currency" }
                     button {
                         r#type: "button",
                         class: "md3-icon-btn",
@@ -70,7 +68,7 @@ pub fn RegionModal() -> Element {
                 }
 
                 p { class: "md3-dialog-body",
-                    "Choose your country. All currency comparisons are anchored to the US Dollar (USD) as the universal global benchmark."
+                    "Prices automatically show Rupees (₹) in India and Dollar ($) worldwide, or switch manually below."
                 }
 
                 div {
@@ -79,7 +77,7 @@ pub fn RegionModal() -> Element {
 
                     span {
                         class: if menu_open() { "md3-outlined-label focused" } else { "md3-outlined-label" },
-                        "Country"
+                        "Currency"
                     }
 
                     button {
@@ -88,7 +86,7 @@ pub fn RegionModal() -> Element {
                         aria_haspopup: "listbox",
                         aria_expanded: if menu_open() { "true" } else { "false" },
                         onclick: move |_| menu_open.set(!menu_open()),
-                        span { class: "md3-menu-trigger-text", "{active_country.name}" }
+                        span { class: "md3-menu-trigger-text", "{s.currency_label()}" }
                         svg {
                             class: if menu_open() { "md3-select-arrow open" } else { "md3-select-arrow" },
                             width: "20",
@@ -103,11 +101,10 @@ pub fn RegionModal() -> Element {
                         div {
                             class: "md3-menu-surface",
                             role: "listbox",
-                            aria_label: "Country",
-                            for c in COUNTRIES {
+                            aria_label: "Currency",
+                            for (code, label) in CURRENCY_OPTIONS {
                                 {
-                                    let is_selected = c.code == s.country_code;
-                                    let c_code = c.code;
+                                    let is_selected = (code == "INR" && s.is_inr()) || (code == "USD" && !s.is_inr());
                                     rsx! {
                                         button {
                                             r#type: "button",
@@ -115,17 +112,14 @@ pub fn RegionModal() -> Element {
                                             aria_selected: if is_selected { "true" } else { "false" },
                                             class: if is_selected { "md3-menu-item selected" } else { "md3-menu-item" },
                                             onclick: move |_| {
-                                                let picked = find_country(c_code);
-                                                let default_state = picked.states.first().copied().unwrap_or("");
-                                                persist_country(picked.code, default_state);
+                                                persist_currency(code);
                                                 store.with_mut(|st| {
-                                                    st.country_code = picked.code.to_string();
-                                                    st.state_name = default_state.to_string();
-                                                    st.toast = Some(format!("Country updated to {}", picked.name));
+                                                    st.currency_code = code.to_string();
+                                                    st.toast = Some(format!("Currency set to {label}"));
                                                 });
                                                 menu_open.set(false);
                                             },
-                                            span { "{c.name}" }
+                                            span { "{label}" }
                                             if is_selected {
                                                 svg {
                                                     width: "18",
@@ -149,35 +143,13 @@ pub fn RegionModal() -> Element {
 
                 div { class: "md3-fx-card",
                     div { class: "md3-fx-head",
-                        span { "Global Rates vs. 1 USD" }
+                        span { "Exchange Reference" }
                         span { class: "md3-fx-pill", "{status_lbl}" }
                     }
-                    div { class: "md3-fx-grid",
-                        for (code, sym) in [
-                            ("INR", "₹"),
-                            ("EUR", "€"),
-                            ("GBP", "£"),
-                            ("CAD", "CA$"),
-                            ("AUD", "A$"),
-                            ("AED", "AED "),
-                            ("JPY", "¥"),
-                        ] {
-                            {
-                                let rate = s.rates.per_usd(code);
-                                let is_active = active_country.currency_code == code;
-                                let formatted = if code == "JPY" {
-                                    format!("{sym}{rate:.0}")
-                                } else {
-                                    format!("{sym}{rate:.2}")
-                                };
-                                rsx! {
-                                    div {
-                                        class: if is_active { "md3-fx-row active" } else { "md3-fx-row" },
-                                        span { class: "md3-fx-code", "1 USD → {code}" }
-                                        strong { class: "md3-fx-val", "{formatted}" }
-                                    }
-                                }
-                            }
+                    div { class: "md3-fx-grid", style: "grid-template-columns: 1fr;",
+                        div { class: "md3-fx-row active",
+                            span { class: "md3-fx-code", "1 USD → INR" }
+                            strong { class: "md3-fx-val", "₹{inr_per_usd:.2}" }
                         }
                     }
                 }

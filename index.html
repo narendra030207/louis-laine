@@ -127,6 +127,14 @@
                 return;
               }
 
+              // Wait briefly if Google Identity Services script is still finishing async load
+              if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) {
+                for (let i = 0; i < 18; i++) {
+                  if (window.google && window.google.accounts && window.google.accounts.oauth2) break;
+                  await new Promise(function(r) { setTimeout(r, 200); });
+                }
+              }
+
               // 2. Direct Google Identity Services OAuth2 popup using your Google Client ID
               if (window.google && window.google.accounts && window.google.accounts.oauth2) {
                 const tokenClient = window.google.accounts.oauth2.initTokenClient({
