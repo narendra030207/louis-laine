@@ -19,7 +19,7 @@ rm -f "$MAIN"/res/mipmap-*/ic_launcher.png
 sed -i '/^android\.defaults\.buildfeatures\.buildconfig=/d' "$APP_DIR/gradle.properties"
 sed -i 's/android:extractNativeLibs="true"//g' "$MAIN/AndroidManifest.xml"
 
-# Silence PackagingOptions jniLibs warning and add Google Credential Manager dependencies
+# Silence PackagingOptions jniLibs warning and add Chrome Custom Tabs browser dependency
 python3 - "$APP_DIR/app/build.gradle.kts" <<'EOF'
 import sys
 path = sys.argv[1]
@@ -42,17 +42,46 @@ if "useLegacyPackaging" not in text:
         text = text.replace(target, replacement, 1)
         changed = True
 
-if "androidx.credentials:credentials" not in text:
+if "androidx.browser:browser" not in text:
     dep_target = '    implementation("com.google.android.material:material:1.13.0")\n'
-    dep_add = (
-        dep_target
-        + '    implementation("androidx.credentials:credentials:1.3.0")\n'
-        + '    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")\n'
-        + '    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")\n'
-        + '    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")\n'
-    )
+    dep_add = dep_target + '    implementation("androidx.browser:browser:1.8.0")\n'
     if dep_target in text:
         text = text.replace(dep_target, dep_add, 1)
+        changed = True
+
+if changed:
+    with open(path, "w") as f:
+        f.write(text)
+EOF
+
+# Register singleTask launchMode + louislaine://auth deep link Intent filter in AndroidManifest.xml
+python3 - "$MAIN/AndroidManifest.xml" <<'EOF'
+import sys
+path = sys.argv[1]
+with open(path, "r") as f:
+    text = f.read()
+
+changed = False
+if 'android:launchMode="singleTask"' not in text:
+    text = text.replace(
+        'android:name="dev.dioxus.main.MainActivity">',
+        'android:name="dev.dioxus.main.MainActivity" android:launchMode="singleTask">',
+        1,
+    )
+    changed = True
+
+if 'android:scheme="louislaine"' not in text:
+    anchor = "</activity>"
+    intent_xml = (
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        '                <category android:name="android.intent.category.BROWSABLE" />\n'
+        '                <data android:scheme="louislaine" android:host="auth" />\n'
+        '            </intent-filter>\n        </activity>'
+    )
+    if anchor in text:
+        text = text.replace(anchor, intent_xml, 1)
         changed = True
 
 if changed:

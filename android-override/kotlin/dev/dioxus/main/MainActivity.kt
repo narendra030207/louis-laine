@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -26,21 +25,13 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.Keep
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
-import androidx.lifecycle.lifecycleScope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import kotlinx.coroutines.launch
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import org.json.JSONObject
 
 typealias BuildConfig = com.louislaine.BuildConfig
 
-private const val GOOGLE_WEB_CLIENT_ID =
-    "567971320088-4pj8n1r94hj7t453o17r6i31opm3h5he.apps.googleusercontent.com"
+private const val WEB_APP_AUTH_URL = "https://louis-laine.vercel.app/?mobile_auth=1"
 
 private const val BRIDGE_SETUP_JS = """
 window.__louisOpenExternalUrl = function(u) {
@@ -66,6 +57,7 @@ class MainActivity : WryActivity() {
     private var splashOverlay: FrameLayout? = null
     private var barAnimator: ObjectAnimator? = null
     private var splashDismissed = false
+    private var pendingWebAuth = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     inner class LouisAndroidBridge {
@@ -85,73 +77,76 @@ class MainActivity : WryActivity() {
         @Keep
         @JavascriptInterface
         fun signInWithGoogle() {
-            lifecycleScope.launch {
+            pendingWebAuth = true
+            mainHandler.post {
                 try {
-                    val cm = CredentialManager.create(this@MainActivity)
-                    val googleIdOption = GetGoogleIdOption.Builder()
-                        .setFilterByAuthorizedAccounts(false)
-                        .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-                        .setAutoSelectEnabled(false)
+                    val dark = isDarkMode()
+                    val toolbarColor = Color.parseColor(if (dark) "#080709" else "#f8f5ef")
+                    val colorScheme = CustomTabColorSchemeParams.Builder()
+                        .setToolbarColor(toolbarColor)
+                        .setNavigationBarColor(toolbarColor)
                         .build()
-                    val request = GetCredentialRequest.Builder()
-                        .addCredentialOption(googleIdOption)
+                    val customTabs = CustomTabsIntent.Builder()
+                        .setDefaultColorSchemeParams(colorScheme)
+                        .setShowTitle(true)
+                        .setUrlBarHidingEnabled(true)
                         .build()
-                    val result = try {
-                        cm.getCredential(this@MainActivity, request)
-                    } catch (_: NoCredentialException) {
-                        val signInBtnOption = GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID).build()
-                        val fallbackReq = GetCredentialRequest.Builder()
-                            .addCredentialOption(signInBtnOption)
-                            .build()
-                        cm.getCredential(this@MainActivity, fallbackReq)
-                    }
-
-                    val cred = GoogleIdTokenCredential.createFrom(result.credential.data)
-                    val claims = decodeJwtPayload(cred.idToken)
-                    val email = claims.optString("email").ifEmpty { cred.id }
-                    val name = claims.optString("name")
-                        .ifEmpty { cred.displayName ?: email.substringBefore("@") }
-                    val picture = claims.optString("picture")
-                        .ifEmpty { cred.profilePictureUri?.toString() ?: "" }
-
-                    val payload = JSONObject().apply {
-                        put("email", email)
-                        put("name", name)
-                        put("picture", picture)
-                    }
-                    dispatchGoogleSuccess(payload)
-                } catch (_: GetCredentialCancellationException) {
-                    dispatchGoogleError("Google Sign-In was cancelled.")
-                } catch (_: NoCredentialException) {
-                    dispatchGoogleError(
-                        "No Google account or Android OAuth client found for com.louislaine. Add your Android OAuth client (package com.louislaine) in Google Cloud Console."
-                    )
+                    customTabs.launchUrl(this@MainActivity, Uri.parse(WEB_APP_AUTH_URL))
                 } catch (e: Exception) {
-                    val msg = e.message?.take(220) ?: "Google Sign-In failed on this device."
-                    dispatchGoogleError(msg)
+                    pendingWebAuth = false
+                    dispatchGoogleError(e.message ?: "Unable to open Google login container.")
                 }
             }
         }
     }
 
-    private fun decodeJwtPayload(jwt: String): JSONObject {
-        return try {
-            val parts = jwt.split(".")
-            if (parts.size < 2) return JSONObject()
-            val decoded = String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
-            JSONObject(decoded)
-        } catch (_: Exception) {
-            JSONObject()
+    private fun handleAuthIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        if (data.scheme != "louislaine" || data.host != "auth") return false
+
+        val email = data.getQueryParameter("email")?.trim().orEmpty()
+        if (email.isEmpty()) return false
+        val name = data.getQueryParameter("name")?.trim().orEmpty().ifEmpty { email.substringBefore("@") }
+        val picture = data.getQueryParameter("picture")?.trim().orEmpty()
+        val provider = data.getQueryParameter("provider")?.trim().orEmpty().ifEmpty { "google" }
+
+        pendingWebAuth = false
+        val payload = JSONObject().apply {
+            put("email", email)
+            put("name", name)
+            put("picture", picture)
+            put("provider", provider)
         }
+        dispatchGoogleSuccess(payload)
+        return true
     }
 
     private fun dispatchGoogleSuccess(user: JSONObject) {
         val jsonLiteral = user.toString()
         mainHandler.post {
-            appWebView?.evaluateJavascript(
-                "if(window.__louisNativeGoogleResolve){ const r=window.__louisNativeGoogleResolve; window.__louisNativeGoogleResolve=null; window.__louisNativeGoogleReject=null; r($jsonLiteral); }",
-                null,
-            )
+            val script = """
+                (function() {
+                    var u = $jsonLiteral;
+                    try {
+                        localStorage.setItem('louis_user_email', u.email || '');
+                        localStorage.setItem('louis_user_name', u.name || '');
+                        localStorage.setItem('louis_user_provider', u.provider || 'google');
+                        if (u.picture) {
+                            localStorage.setItem('louis_user_picture', u.picture);
+                        } else {
+                            localStorage.removeItem('louis_user_picture');
+                        }
+                        window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: u }));
+                    } catch(_) {}
+                    if (window.__louisNativeGoogleResolve) {
+                        var r = window.__louisNativeGoogleResolve;
+                        window.__louisNativeGoogleResolve = null;
+                        window.__louisNativeGoogleReject = null;
+                        r(u);
+                    }
+                })();
+            """.trimIndent()
+            appWebView?.evaluateJavascript(script, null)
         }
     }
 
@@ -159,7 +154,7 @@ class MainActivity : WryActivity() {
         val quoted = JSONObject.quote(message)
         mainHandler.post {
             appWebView?.evaluateJavascript(
-                "if(window.__louisNativeGoogleReject){ const rej=window.__louisNativeGoogleReject; window.__louisNativeGoogleResolve=null; window.__louisNativeGoogleReject=null; rej($quoted); }",
+                "if(window.__louisNativeGoogleReject){ var rej=window.__louisNativeGoogleReject; window.__louisNativeGoogleResolve=null; window.__louisNativeGoogleReject=null; rej($quoted); }",
                 null,
             )
         }
@@ -360,6 +355,7 @@ class MainActivity : WryActivity() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         super.onCreate(savedInstanceState)
         attachSplashOverlay()
+        handleAuthIntent(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -373,5 +369,23 @@ class MainActivity : WryActivity() {
                 }
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingWebAuth) {
+            mainHandler.postDelayed({
+                if (pendingWebAuth) {
+                    pendingWebAuth = false
+                    dispatchGoogleError("Sign-in cancelled before completion.")
+                }
+            }, 500L)
+        }
     }
 }

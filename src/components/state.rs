@@ -819,6 +819,7 @@ impl LiveRates {
     }
 
     /// Returns how many units of `currency_code` equal 1 US Dollar (`USD`).
+    #[allow(dead_code)]
     pub fn per_usd(&self, currency_code: &str) -> f64 {
         if self.usd > 0.0 {
             self.rate_for(currency_code) / self.usd
@@ -876,11 +877,12 @@ impl StoreState {
         }
     }
 
+    #[allow(dead_code)]
     pub fn currency_label(&self) -> &'static str {
         if self.is_inr() {
-            "Rupees (₹ INR)"
+            "INR (₹)"
         } else {
-            "Dollar ($ USD)"
+            "US Dollar ($)"
         }
     }
 

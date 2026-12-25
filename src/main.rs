@@ -59,7 +59,7 @@ fn main() {
 fn App() -> Element {
     let mut store = use_signal(StoreState::default);
     let custom_style = use_signal(CustomStyleState::default);
-    let auth_modal = use_signal(|| false);
+    let mut auth_modal = use_signal(|| false);
     let mut auth_user = use_signal(|| None::<AuthUser>);
     use_context_provider(|| store);
     use_context_provider(|| custom_style);
@@ -130,13 +130,16 @@ fn App() -> Element {
                 } catch(_) {}
 
                 let detected = '';
-                try {
-                    const h = (window.location.hostname || '').toLowerCase();
-                    const isLocal = (typeof window.__louisIsLoopbackHost === 'function')
-                        ? window.__louisIsLoopbackHost(h)
-                        : (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost'));
-                    if (isLocal) detected = 'IN';
-                } catch(_) {}
+                const isNativeAndroid = typeof window.LouisAndroidBridge !== 'undefined';
+                if (!isNativeAndroid) {
+                    try {
+                        const h = (window.location.hostname || '').toLowerCase();
+                        const isLocal = (typeof window.__louisIsLoopbackHost === 'function')
+                            ? window.__louisIsLoopbackHost(h)
+                            : (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0' || h.endsWith('.localhost'));
+                        if (isLocal) detected = 'IN';
+                    } catch(_) {}
+                }
 
                 if (!detected) {
                     try {
@@ -190,6 +193,18 @@ fn App() -> Element {
                             s.state_name = st_final;
                         });
                     }
+                }
+            }
+        });
+    });
+
+    // If opened from Android Custom Tab with ?mobile_auth=1 and not signed in yet, open the login prompt automatically
+    use_effect(move || {
+        spawn(async move {
+            let js = "return (new URLSearchParams(window.location.search).get('mobile_auth') === '1') && !(localStorage.getItem('louis_user_email') || '');";
+            if let Ok(val) = document::eval(js).await {
+                if val.as_bool() == Some(true) {
+                    auth_modal.set(true);
                 }
             }
         });

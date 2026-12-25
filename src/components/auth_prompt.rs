@@ -50,7 +50,7 @@ fn persist_user_js(user: &AuthUser) -> String {
     let provider = user.provider.replace('\'', "");
     let picture = user.picture.as_deref().unwrap_or("").replace('\'', "");
     format!(
-        "try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); if ('{picture}') {{ localStorage.setItem('louis_user_picture', '{picture}'); }} else {{ localStorage.removeItem('louis_user_picture'); }} window.dispatchEvent(new CustomEvent('louis-auth-changed')); }} catch(_) {{}}"
+        "if (typeof window.__louisSaveSession === 'function') {{ window.__louisSaveSession({{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}); }} else {{ try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); if ('{picture}') {{ localStorage.setItem('louis_user_picture', '{picture}'); }} else {{ localStorage.removeItem('louis_user_picture'); }} window.dispatchEvent(new CustomEvent('louis-auth-changed')); }} catch(_) {{}} }}"
     )
 }
 

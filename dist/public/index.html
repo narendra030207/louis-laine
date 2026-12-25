@@ -32,6 +32,27 @@
         window.__LOUIS_SUPABASE_URL = "";
         window.__LOUIS_SUPABASE_ANON_KEY = "";
 
+        try {
+          if (new URLSearchParams(window.location.search).get('mobile_auth') === '1') {
+            sessionStorage.setItem('louis_mobile_auth', '1');
+          }
+        } catch(_) {}
+
+        window.__louisHandOffToMobileApp = function(user) {
+          try {
+            if (sessionStorage.getItem('louis_mobile_auth') !== '1') return false;
+            sessionStorage.removeItem('louis_mobile_auth');
+            const deepUrl = 'louislaine://auth?email=' + encodeURIComponent(user.email || '')
+              + '&name=' + encodeURIComponent(user.name || '')
+              + '&picture=' + encodeURIComponent(user.picture || '')
+              + '&provider=' + encodeURIComponent(user.provider || 'google');
+            window.location.href = deepUrl;
+            return true;
+          } catch(_) {
+            return false;
+          }
+        };
+
         window.__louisSaveSession = function(user) {
           try {
             if (!user || !user.email) return;
@@ -45,6 +66,7 @@
             }
           } catch(_) {}
           window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: user }));
+          window.__louisHandOffToMobileApp(user);
         };
 
         window.__louisClearSession = async function() {
@@ -479,7 +501,7 @@
         }
       }
     </style>
-  <link rel="preload" as="script" href="/./assets/louis-laine-dxh7b24c6b09233971f.js" crossorigin></head>
+  <link rel="preload" as="script" href="/./assets/louis-laine-dxh6e1f65ced492171.js" crossorigin></head>
   <body>
     <!-- MODERN SPLASH PRELOADER -->
     <div id="preloader" aria-label="Loading LOUIS LAINE">
@@ -598,6 +620,6 @@
         }
       })();
     </script>
-  <script type="module" async src="/./assets/louis-laine-dxh7b24c6b09233971f.js"></script>
+  <script type="module" async src="/./assets/louis-laine-dxh6e1f65ced492171.js"></script>
             </body>
 </html>

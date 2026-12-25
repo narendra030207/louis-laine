@@ -25,9 +25,9 @@ pub fn Account() -> Element {
     let currency_sym = st.currency_symbol();
     let currency_code = if st.is_inr() { "INR" } else { "USD" };
     let currency_sub = if st.is_inr() {
-        "Rupees • ₹ (INR)"
+        "INR (₹)"
     } else {
-        "Dollar • $ (USD)"
+        "US Dollar ($)"
     };
 
     rsx! {
