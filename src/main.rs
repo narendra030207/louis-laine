@@ -198,10 +198,10 @@ fn App() -> Element {
         });
     });
 
-    // If opened from Android Custom Tab with ?mobile_auth=1 and not signed in yet, open the login prompt automatically
+    // If opened with ?mobile_auth=1 (preserved in sessionStorage before router cleans URL) and not signed in yet, open the login prompt automatically
     use_effect(move || {
         spawn(async move {
-            let js = "return (new URLSearchParams(window.location.search).get('mobile_auth') === '1') && !(localStorage.getItem('louis_user_email') || '');";
+            let js = "return (new URLSearchParams(window.location.search).get('mobile_auth') === '1' || sessionStorage.getItem('louis_mobile_auth') === '1') && !(localStorage.getItem('louis_user_email') || '');";
             if let Ok(val) = document::eval(js).await {
                 if val.as_bool() == Some(true) {
                     auth_modal.set(true);
@@ -214,7 +214,30 @@ fn App() -> Element {
     use_effect(move || {
         spawn(async move {
             let js = r#"
+                const restoreFromNative = () => {
+                    try {
+                        if (!(localStorage.getItem('louis_user_email') || '') &&
+                            window.LouisAndroidBridge &&
+                            typeof window.LouisAndroidBridge.getSavedSession === 'function') {
+                            const raw = window.LouisAndroidBridge.getSavedSession();
+                            if (raw) {
+                                const u = JSON.parse(raw);
+                                if (u && u.email) {
+                                    localStorage.setItem('louis_user_email', u.email);
+                                    localStorage.setItem('louis_user_name', u.name || u.email.split('@')[0]);
+                                    localStorage.setItem('louis_user_provider', u.provider || 'google');
+                                    if (u.picture) {
+                                        localStorage.setItem('louis_user_picture', u.picture);
+                                    } else {
+                                        localStorage.removeItem('louis_user_picture');
+                                    }
+                                }
+                            }
+                        }
+                    } catch(_) {}
+                };
                 const sendCurrent = () => {
+                    restoreFromNative();
                     try {
                         const email = localStorage.getItem('louis_user_email') || '';
                         const name = localStorage.getItem('louis_user_name') || '';

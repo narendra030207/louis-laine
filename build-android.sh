@@ -84,6 +84,21 @@ if 'android:scheme="louislaine"' not in text:
         text = text.replace(anchor, intent_xml, 1)
         changed = True
 
+if "<queries>" not in text:
+    q_anchor = "<application "
+    queries_xml = (
+        '    <queries>\n'
+        '        <intent>\n'
+        '            <action android:name="android.intent.action.VIEW" />\n'
+        '            <category android:name="android.intent.category.BROWSABLE" />\n'
+        '            <data android:scheme="https" />\n'
+        '        </intent>\n'
+        '    </queries>\n    <application '
+    )
+    if q_anchor in text:
+        text = text.replace(q_anchor, queries_xml, 1)
+        changed = True
+
 if changed:
     with open(path, "w") as f:
         f.write(text)
@@ -102,7 +117,7 @@ else
     echo "==> APK ready: $APK"
     if adb devices | awk 'NR>1 && $2=="device"' | grep -q .; then
         echo "==> Installing and launching on connected Android device..."
-        adb install -r "$APK"
+        adb install --no-streaming -r "$APK"
         adb shell am force-stop com.louislaine
         adb shell am start -n com.louislaine/dev.dioxus.main.MainActivity
     else

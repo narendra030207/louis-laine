@@ -40,7 +40,7 @@ impl AuthUser {
 pub struct AuthUserSignal(pub Signal<Option<AuthUser>>);
 
 pub fn clear_user_session(mut auth_user: Signal<Option<AuthUser>>) {
-    let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); } catch(_) {} }");
+    let _ = document::eval("if (typeof window.__louisClearSession === 'function') { window.__louisClearSession(); } else { try { localStorage.removeItem('louis_user_name'); localStorage.removeItem('louis_user_email'); localStorage.removeItem('louis_user_provider'); localStorage.removeItem('louis_user_picture'); if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.clearSession === 'function') { window.LouisAndroidBridge.clearSession(); } window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: null })); } catch(_) {} }");
     auth_user.set(None);
 }
 
@@ -50,7 +50,7 @@ fn persist_user_js(user: &AuthUser) -> String {
     let provider = user.provider.replace('\'', "");
     let picture = user.picture.as_deref().unwrap_or("").replace('\'', "");
     format!(
-        "if (typeof window.__louisSaveSession === 'function') {{ window.__louisSaveSession({{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}); }} else {{ try {{ localStorage.setItem('louis_user_name', '{name}'); localStorage.setItem('louis_user_email', '{email}'); localStorage.setItem('louis_user_provider', '{provider}'); if ('{picture}') {{ localStorage.setItem('louis_user_picture', '{picture}'); }} else {{ localStorage.removeItem('louis_user_picture'); }} window.dispatchEvent(new CustomEvent('louis-auth-changed')); }} catch(_) {{}} }}"
+        "if (typeof window.__louisSaveSession === 'function') {{ window.__louisSaveSession({{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}); }} else {{ try {{ var u = {{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}; localStorage.setItem('louis_user_name', u.name); localStorage.setItem('louis_user_email', u.email); localStorage.setItem('louis_user_provider', u.provider); if (u.picture) {{ localStorage.setItem('louis_user_picture', u.picture); }} else {{ localStorage.removeItem('louis_user_picture'); }} if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.saveSession === 'function') {{ window.LouisAndroidBridge.saveSession(JSON.stringify(u)); }} window.dispatchEvent(new CustomEvent('louis-auth-changed', {{ detail: u }})); }} catch(_) {{}} }}"
     )
 }
 
@@ -89,23 +89,36 @@ pub fn AuthFormBody(
                             return 'err\n' + String(e);
                         }
                     }
-                    // Native Android Google Sign-In via Credential Manager bridge
+                    // Native Android in-app WebView Google Sign-In bridge
                     if (typeof window.__louisNativeGoogleSignIn === 'function') {
                         try {
                             const res = await window.__louisNativeGoogleSignIn();
                             if (res && res.email) {
-                                try {
-                                    localStorage.setItem('louis_user_email', res.email);
-                                    localStorage.setItem('louis_user_name', res.name || res.email.split('@')[0]);
-                                    localStorage.setItem('louis_user_provider', 'google');
-                                    if (res.picture) {
-                                        localStorage.setItem('louis_user_picture', res.picture);
-                                    } else {
-                                        localStorage.removeItem('louis_user_picture');
-                                    }
-                                    window.dispatchEvent(new CustomEvent('louis-auth-changed'));
-                                } catch(_) {}
-                                return 'popup\n' + (res.email || '') + '\n' + (res.name || '') + '\n' + (res.picture || '');
+                                const user = {
+                                    email: res.email,
+                                    name: res.name || res.email.split('@')[0],
+                                    provider: res.provider || 'google',
+                                    picture: res.picture || ''
+                                };
+                                if (typeof window.__louisSaveSession === 'function') {
+                                    window.__louisSaveSession(user);
+                                } else {
+                                    try {
+                                        localStorage.setItem('louis_user_email', user.email);
+                                        localStorage.setItem('louis_user_name', user.name);
+                                        localStorage.setItem('louis_user_provider', user.provider);
+                                        if (user.picture) {
+                                            localStorage.setItem('louis_user_picture', user.picture);
+                                        } else {
+                                            localStorage.removeItem('louis_user_picture');
+                                        }
+                                        if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.saveSession === 'function') {
+                                            window.LouisAndroidBridge.saveSession(JSON.stringify(user));
+                                        }
+                                        window.dispatchEvent(new CustomEvent('louis-auth-changed'));
+                                    } catch(_) {}
+                                }
+                                return 'popup\n' + user.email + '\n' + user.name + '\n' + user.picture;
                             }
                             return 'err\nGoogle Sign-In was cancelled.';
                         } catch(e) {
@@ -412,14 +425,55 @@ pub fn AuthPrompt() -> Element {
     let mut auth_modal = use_context::<AuthModalSignal>();
     let mut auth_user = use_context::<AuthUserSignal>();
     let nav = use_navigator();
+    let current_route = use_route::<Route>();
+    let mut current_route_sig = use_signal(|| current_route.clone());
+    if *current_route_sig.peek() != current_route {
+        current_route_sig.set(current_route);
+    }
     let mut touch_start_y = use_signal(|| None::<f64>);
 
     // If user is already logged in when auth popup opens, redirect directly to Account page
     use_effect(move || {
         if *auth_modal.0.read() && auth_user.0.read().is_some() {
             auth_modal.0.set(false);
-            nav.push(Route::Account {});
+            if !matches!(*current_route_sig.peek(), Route::Account {}) {
+                nav.push(Route::Account {});
+            }
         }
+    });
+
+    // Redirect directly to Account page when native Android Intent auth completes
+    use_effect(move || {
+        spawn(async move {
+            let js = r#"
+                const consumeFlag = () => {
+                    let open = false;
+                    try {
+                        if (sessionStorage.getItem('louis_open_account') === '1') {
+                            sessionStorage.removeItem('louis_open_account');
+                            open = true;
+                        }
+                        if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.consumeOpenAccount === 'function') {
+                            if (window.LouisAndroidBridge.consumeOpenAccount()) {
+                                open = true;
+                            }
+                        }
+                    } catch(_) {}
+                    if (open) dioxus.send('open');
+                };
+                consumeFlag();
+                window.addEventListener('louis-open-account', consumeFlag);
+            "#;
+            let mut eval = document::eval(js);
+            while let Ok(msg) = eval.recv::<String>().await {
+                if msg == "open" {
+                    auth_modal.0.set(false);
+                    if !matches!(*current_route_sig.peek(), Route::Account {}) {
+                        nav.push(Route::Account {});
+                    }
+                }
+            }
+        });
     });
 
     // Close on Escape key (registered unconditionally before early return)

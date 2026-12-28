@@ -35,23 +35,182 @@
         try {
           if (new URLSearchParams(window.location.search).get('mobile_auth') === '1') {
             sessionStorage.setItem('louis_mobile_auth', '1');
+            localStorage.removeItem('louis_user_name');
+            localStorage.removeItem('louis_user_email');
+            localStorage.removeItem('louis_user_provider');
+            localStorage.removeItem('louis_user_picture');
+            localStorage.removeItem('louis_access_token');
           }
         } catch(_) {}
+
+        window.__louisDecodeJwt = function(token) {
+          try {
+            var base64Url = token.split('.')[1];
+            var base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            var pad = base64.length % 4;
+            if (pad) base64 += new Array(5 - pad).join('=');
+            var binary = atob(base64);
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+          } catch(_) {
+            return null;
+          }
+        };
 
         window.__louisHandOffToMobileApp = function(user) {
           try {
             if (sessionStorage.getItem('louis_mobile_auth') !== '1') return false;
             sessionStorage.removeItem('louis_mobile_auth');
-            const deepUrl = 'louislaine://auth?email=' + encodeURIComponent(user.email || '')
+            var authScreen = document.getElementById('louis-mobile-auth-screen');
+            if (authScreen) authScreen.remove();
+            var query = 'email=' + encodeURIComponent(user.email || '')
               + '&name=' + encodeURIComponent(user.name || '')
               + '&picture=' + encodeURIComponent(user.picture || '')
               + '&provider=' + encodeURIComponent(user.provider || 'google');
-            window.location.href = deepUrl;
+            var deepUrl = 'louislaine://auth?' + query;
+            var intentUrl = 'intent://auth?' + query + '#Intent;scheme=louislaine;package=com.louislaine;end';
+            try {
+              var old = document.getElementById('louis-mobile-handoff');
+              if (old) old.remove();
+              var isLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+              var card = document.createElement('div');
+              card.id = 'louis-mobile-handoff';
+              card.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;' + (isLight ? 'background:#f8f5ef;color:#171419;' : 'background:#080709;color:#f6f0e6;');
+              var btn = document.createElement('a');
+              btn.href = intentUrl;
+              btn.textContent = 'Continue in LOUIS LAINE App';
+              btn.style.cssText = 'margin-top:22px;padding:15px 30px;border-radius:999px;background:linear-gradient(135deg,#f3da9f,#c99635);color:#171419;font-weight:700;text-decoration:none;font-size:15px;box-shadow:0 8px 24px rgba(212,175,106,0.28);';
+              var fallback = document.createElement('a');
+              fallback.href = deepUrl;
+              fallback.textContent = 'Or tap here to open app';
+              fallback.style.cssText = 'margin-top:14px;color:' + (isLight ? '#8f6923' : '#d4af6a') + ';font-size:13px;text-decoration:underline;';
+              var h = document.createElement('h2');
+              h.textContent = 'Signed in as ' + (user.name || user.email);
+              h.style.cssText = 'margin:0;font-size:21px;font-weight:600;';
+              var p = document.createElement('p');
+              p.textContent = user.email + ' — returning to LOUIS LAINE mobile app...';
+              p.style.cssText = 'margin:8px 0 0;color:' + (isLight ? '#5d5347' : '#cbbda4') + ';font-size:14px;';
+              card.appendChild(h);
+              card.appendChild(p);
+              card.appendChild(btn);
+              card.appendChild(fallback);
+              document.body.appendChild(card);
+            } catch(_) {}
+            window.location.href = intentUrl;
+            setTimeout(function() {
+              if (!document.hidden) {
+                try { window.location.href = deepUrl; } catch(_) {}
+              }
+            }, 400);
             return true;
           } catch(_) {
             return false;
           }
         };
+
+        (function initMobileAuthBridgeScreen() {
+          var isMobileAuth = false;
+          try { isMobileAuth = sessionStorage.getItem('louis_mobile_auth') === '1'; } catch(_) {}
+          if (!isMobileAuth) return;
+
+          var mountOverlay = function() {
+            if (!document.body || document.getElementById('louis-mobile-auth-screen') || document.getElementById('louis-mobile-handoff')) return;
+            var preloader = document.getElementById('preloader');
+            if (preloader) preloader.style.display = 'none';
+            var isLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+            var wrap = document.createElement('div');
+            wrap.id = 'louis-mobile-auth-screen';
+            wrap.style.cssText = 'position:fixed;inset:0;z-index:999990;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;' + (isLight ? 'background:radial-gradient(circle at 50% 35%,#fff 0%,#f1ece2 75%);color:#171419;' : 'background:radial-gradient(circle at 50% 35%,#18131d 0%,#080709 72%);color:#f6f0e6;');
+
+            var panel = document.createElement('div');
+            panel.style.cssText = 'width:100%;max-width:360px;border-radius:24px;padding:28px 22px;text-align:center;' + (isLight ? 'background:#ffffff;border:1px solid #e5dccb;box-shadow:0 20px 50px rgba(23,20,25,0.10);' : 'background:#141118;border:1px solid rgba(212,175,106,0.22);box-shadow:0 24px 60px rgba(0,0,0,0.65);');
+
+            panel.innerHTML =
+              '<div style="width:52px;height:52px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:rgba(212,175,106,0.12);border:1px solid rgba(212,175,106,0.32);">' +
+                '<svg width="30" height="30" viewBox="0 0 100 100" fill="none"><path d="M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z" fill="#d4af6a"/></svg>' +
+              '</div>' +
+              '<div style="font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#d4af6a;margin-bottom:6px;">LOUIS LAINE</div>' +
+              '<h2 style="margin:0 0 8px;font-size:21px;font-weight:600;">Continue with Google</h2>' +
+              '<p style="margin:0 0 22px;font-size:13.5px;line-height:1.5;opacity:0.78;">Sign in to your Google account and return straight to the mobile app.</p>' +
+              '<div id="louis-gis-btn-slot" style="display:flex;justify-content:center;min-height:44px;"></div>' +
+              '<button id="louis-gis-popup-btn" type="button" style="width:100%;margin-top:12px;padding:12px 18px;border-radius:999px;border:1px solid rgba(212,175,106,0.38);background:transparent;color:inherit;font-size:14px;font-weight:600;cursor:pointer;">Use Google Account Chooser</button>' +
+              '<div id="louis-mobile-auth-status" style="margin-top:12px;font-size:12.5px;opacity:0.75;">Loading Google Sign-In...</div>' +
+              '<button id="louis-mobile-auth-cancel" type="button" style="margin-top:14px;background:none;border:none;color:inherit;opacity:0.65;font-size:12px;text-decoration:underline;cursor:pointer;">Cancel</button>';
+
+            wrap.appendChild(panel);
+            document.body.appendChild(wrap);
+
+            var statusEl = document.getElementById('louis-mobile-auth-status');
+            var cancelBtn = document.getElementById('louis-mobile-auth-cancel');
+            if (cancelBtn) {
+              cancelBtn.addEventListener('click', function() {
+                try { sessionStorage.removeItem('louis_mobile_auth'); } catch(_) {}
+                wrap.remove();
+              });
+            }
+            var popupBtn = document.getElementById('louis-gis-popup-btn');
+            if (popupBtn) {
+              popupBtn.addEventListener('click', function() {
+                if (statusEl) statusEl.textContent = 'Opening Google account chooser...';
+                window.triggerGoogleOAuth().catch(function(err) {
+                  if (statusEl) statusEl.textContent = String(err || 'Google Sign-In failed. Please try again.');
+                });
+              });
+            }
+
+            var tries = 0;
+            var timer = setInterval(function() {
+              tries += 1;
+              if (window.google && window.google.accounts && window.google.accounts.id) {
+                clearInterval(timer);
+                try {
+                  window.google.accounts.id.initialize({
+                    client_id: window.__LOUIS_GOOGLE_CLIENT_ID,
+                    use_fedcm_for_prompt: true,
+                    auto_select: false,
+                    callback: function(resp) {
+                      var claims = resp && resp.credential ? window.__louisDecodeJwt(resp.credential) : null;
+                      if (!claims || !claims.email) {
+                        if (statusEl) statusEl.textContent = 'Could not read Google profile.';
+                        return;
+                      }
+                      window.__louisSaveSession({
+                        email: claims.email,
+                        name: claims.name || claims.given_name || claims.email.split('@')[0],
+                        picture: claims.picture || '',
+                        provider: 'google'
+                      });
+                    }
+                  });
+                  var slot = document.getElementById('louis-gis-btn-slot');
+                  if (slot) {
+                    window.google.accounts.id.renderButton(slot, {
+                      theme: isLight ? 'outline' : 'filled_black',
+                      size: 'large',
+                      shape: 'pill',
+                      width: 280,
+                      text: 'continue_with'
+                    });
+                  }
+                  window.google.accounts.id.prompt();
+                  if (statusEl) statusEl.textContent = 'Tap above to continue with your Google account.';
+                } catch(e) {
+                  if (statusEl) statusEl.textContent = 'Tap "Use Google Account Chooser" above.';
+                }
+              } else if (tries > 40) {
+                clearInterval(timer);
+                if (statusEl) statusEl.textContent = 'Tap "Use Google Account Chooser" above.';
+              }
+            }, 150);
+          };
+
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', mountOverlay);
+          } else {
+            mountOverlay();
+          }
+        })();
 
         window.__louisSaveSession = function(user) {
           try {
@@ -63,6 +222,14 @@
               localStorage.setItem('louis_user_picture', user.picture);
             } else {
               localStorage.removeItem('louis_user_picture');
+            }
+            if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.saveSession === 'function') {
+              window.LouisAndroidBridge.saveSession(JSON.stringify({
+                email: user.email,
+                name: user.name || user.email.split('@')[0],
+                provider: user.provider || 'google',
+                picture: user.picture || ''
+              }));
             }
           } catch(_) {}
           window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: user }));
@@ -81,6 +248,9 @@
             localStorage.removeItem('louis_user_provider');
             localStorage.removeItem('louis_user_picture');
             localStorage.removeItem('louis_access_token');
+            if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.clearSession === 'function') {
+              window.LouisAndroidBridge.clearSession();
+            }
           } catch(_) {}
           window.dispatchEvent(new CustomEvent('louis-auth-changed', { detail: null }));
         };
@@ -151,9 +321,9 @@
 
               // Wait briefly if Google Identity Services script is still finishing async load
               if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) {
-                for (let i = 0; i < 18; i++) {
+                for (let i = 0; i < 40; i++) {
                   if (window.google && window.google.accounts && window.google.accounts.oauth2) break;
-                  await new Promise(function(r) { setTimeout(r, 200); });
+                  await new Promise(function(r) { setTimeout(r, 150); });
                 }
               }
 
@@ -200,17 +370,7 @@
                 return;
               }
 
-              // 3. Fallback OAuth redirect directly to Google if GIS script hasn't loaded yet
-              const redirectUri = encodeURIComponent(window.location.origin + '/');
-              const scope = encodeURIComponent('openid email profile');
-              const clientId = encodeURIComponent(window.__LOUIS_GOOGLE_CLIENT_ID);
-              window.location.href =
-                'https://accounts.google.com/o/oauth2/v2/auth?response_type=token' +
-                '&client_id=' + clientId +
-                '&redirect_uri=' + redirectUri +
-                '&scope=' + scope +
-                '&prompt=select_account';
-              resolve({ mode: 'redirect' });
+              reject('Google Sign-In service is still loading or blocked. Please check your connection and try again.');
             } catch (e) {
               reject(String(e));
             }
