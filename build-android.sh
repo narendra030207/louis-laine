@@ -15,9 +15,15 @@ cp -rf "$OVR/kotlin/"* "$MAIN/kotlin/"
 cp -rf "$OVR/res/"* "$MAIN/res/"
 rm -f "$MAIN"/res/mipmap-*/ic_launcher.png
 
-# Silence deprecated AGP BuildConfig property and extractNativeLibs manifest warning
+# Silence deprecated AGP properties, compileSdk 37 warning, extractNativeLibs warning, and upgrade to AGP 9.1.0 + Gradle 9.3.1 for Android 17 (API 37)
 sed -i '/^android\.defaults\.buildfeatures\.buildconfig=/d' "$APP_DIR/gradle.properties"
+sed -i '/^android\.nonFinalResIds=/d' "$APP_DIR/gradle.properties"
+grep -q '^android\.suppressUnsupportedCompileSdk=' "$APP_DIR/gradle.properties" || echo 'android.suppressUnsupportedCompileSdk=37.0' >> "$APP_DIR/gradle.properties"
 sed -i 's/android:extractNativeLibs="true"//g' "$MAIN/AndroidManifest.xml"
+sed -i 's/@file:Suppress("unused", "SetJavaScriptEnabled")/@file:Suppress("unused", "SetJavaScriptEnabled", "DEPRECATION")/g' "$MAIN/kotlin/dev/dioxus/main/RustWebView.kt"
+sed -i 's/com\.android\.tools\.build:gradle:8\.7\.0/com.android.tools.build:gradle:9.1.0/g' "$APP_DIR/build.gradle.kts"
+sed -i '/org\.jetbrains\.kotlin:kotlin-gradle-plugin/d' "$APP_DIR/build.gradle.kts"
+sed -i 's/gradle-[0-9.]*-bin\.zip/gradle-9.3.1-bin.zip/g' "$APP_DIR/gradle/wrapper/gradle-wrapper.properties"
 
 # Silence PackagingOptions jniLibs warning and add Chrome Custom Tabs browser dependency
 python3 - "$APP_DIR/app/build.gradle.kts" <<'EOF'
@@ -27,8 +33,17 @@ with open(path, "r") as f:
     text = f.read()
 
 changed = False
-text_pkg, n1 = re.subn(r'namespace\s*=\s*"[^"]+"', 'namespace="com.louislaine"', text)
-text_pkg, n2 = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.louislaine"', text_pkg)
+text_pkg, _ = re.subn(r'namespace\s*=\s*"[^"]+"', 'namespace="com.louislaine"', text)
+text_pkg, _ = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.louislaine"', text_pkg)
+text_pkg, _ = re.subn(r'compileSdk\s*=\s*\d+', 'compileSdk = 37', text_pkg)
+text_pkg, _ = re.subn(r'targetSdk\s*=\s*\d+', 'targetSdk = 37', text_pkg)
+text_pkg, _ = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 2', text_pkg)
+text_pkg, _ = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "0.2.0"', text_pkg)
+text_pkg = text_pkg.replace('    id("org.jetbrains.kotlin.android")\n', '')
+text_pkg = text_pkg.replace(
+    'java.srcDirs("src/main/kotlin", "src/main/java")',
+    'java.directories.addAll(listOf("src/main/kotlin", "src/main/java"))',
+)
 if text_pkg != text:
     text = text_pkg
     changed = True

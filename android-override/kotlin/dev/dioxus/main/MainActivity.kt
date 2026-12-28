@@ -295,7 +295,6 @@ class MainActivity : WryActivity() {
         webView.isHorizontalScrollBarEnabled = false
         webView.overScrollMode = WebView.OVER_SCROLL_NEVER
         webView.settings.domStorageEnabled = true
-        webView.settings.databaseEnabled = true
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
