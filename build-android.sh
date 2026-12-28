@@ -21,12 +21,18 @@ sed -i 's/android:extractNativeLibs="true"//g' "$MAIN/AndroidManifest.xml"
 
 # Silence PackagingOptions jniLibs warning and add Chrome Custom Tabs browser dependency
 python3 - "$APP_DIR/app/build.gradle.kts" <<'EOF'
-import sys
+import re, sys
 path = sys.argv[1]
 with open(path, "r") as f:
     text = f.read()
 
 changed = False
+text_pkg, n1 = re.subn(r'namespace\s*=\s*"[^"]+"', 'namespace="com.louislaine"', text)
+text_pkg, n2 = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.louislaine"', text_pkg)
+if text_pkg != text:
+    text = text_pkg
+    changed = True
+
 if "kotlinOptions" in text:
     old_k = "    kotlinOptions {\n        jvmTarget = \"17\"\n    }\n"
     if old_k in text:
@@ -107,6 +113,7 @@ EOF
 echo "==> Step 3: Assembling Android package ($MODE)..."
 cd "$APP_DIR"
 if [ "$MODE" = "--bundle" ] || [ "$MODE" = "bundle" ]; then
+    rm -f "$APP_DIR/app/build/outputs/bundle/release/"*.aab "$ROOT/dist/"*.aab
     ./gradlew bundleRelease --warning-mode none
     mkdir -p "$ROOT/dist"
     cp -f "$APP_DIR/app/build/outputs/bundle/release/"*.aab "$ROOT/dist/"
