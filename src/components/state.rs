@@ -182,6 +182,40 @@ impl Product {
             }
         }
     }
+
+    /// Matches category search queries including audience keywords (`men`, `women`, `children`,
+    /// `adults`) without false substring hits such as `"men"` inside `"movement"`.
+    pub fn search_matches(&self, raw_query: &str) -> bool {
+        let trimmed = raw_query.trim().to_lowercase();
+        if trimmed.is_empty() {
+            return true;
+        }
+        trimmed.split_whitespace().all(|token| {
+            let audience_match = match token {
+                "men" | "mens" | "men's" | "man" => Some(Audience::Men),
+                "women" | "womens" | "women's" | "woman" | "ladies" => Some(Audience::Women),
+                "children" | "child" | "kids" | "kid" | "boys" | "girls" => {
+                    Some(Audience::Children)
+                }
+                "adults" | "adult" | "unisex" => Some(Audience::Adults),
+                _ => None,
+            };
+            if let Some(aud) = audience_match {
+                return self.matches_audience(aud);
+            }
+            self.name.to_lowercase().contains(token)
+                || self.subtitle.to_lowercase().contains(token)
+                || self.category.label().to_lowercase().contains(token)
+                || self.category.short_label().to_lowercase().contains(token)
+                || self.fabric.to_lowercase().contains(token)
+                || self.sku.to_lowercase().contains(token)
+                || self.description.to_lowercase().contains(token)
+                || self
+                    .colors
+                    .iter()
+                    .any(|c| c.name.to_lowercase().contains(token))
+        })
+    }
 }
 
 pub const SIZES: [&str; 6] = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -877,6 +911,14 @@ impl StoreState {
         }
     }
 
+    pub fn active_currency_code(&self) -> &'static str {
+        if self.is_inr() {
+            "INR"
+        } else {
+            "USD"
+        }
+    }
+
     #[allow(dead_code)]
     pub fn currency_label(&self) -> &'static str {
         if self.is_inr() {
@@ -888,7 +930,7 @@ impl StoreState {
 
     /// Converts a base INR price dynamically into the active currency (INR ₹ or USD $).
     pub fn format_price(&self, inr_amount: u32) -> String {
-        let code = if self.is_inr() { "INR" } else { "USD" };
+        let code = self.active_currency_code();
         let sym = self.currency_symbol();
         let rate = self.rates.rate_for(code);
         let converted = (inr_amount as f64 * rate).round() as u64;
@@ -896,14 +938,16 @@ impl StoreState {
     }
 
     pub fn cart_count(&self) -> u32 {
-        self.cart.iter().map(|i| i.quantity).sum()
+        self.cart
+            .iter()
+            .fold(0u32, |acc, item| acc.saturating_add(item.quantity))
     }
 
     pub fn subtotal(&self) -> u32 {
         self.cart
             .iter()
-            .filter_map(|i| find_product(i.product_id).map(|p| p.price * i.quantity))
-            .sum()
+            .filter_map(|i| find_product(i.product_id).map(|p| p.price.saturating_mul(i.quantity)))
+            .fold(0u32, u32::saturating_add)
     }
 
     pub fn shipping(&self, _express: bool) -> u32 {
@@ -919,6 +963,77 @@ impl StoreState {
     }
 }
 
+/// Maps URL category slugs (case-insensitively with common singular/plural aliases) to [`Category`].
+pub fn parse_category_slug(slug: &str) -> Category {
+    let norm = slug.trim().to_lowercase();
+    if let Some(exact) = Category::ALL.into_iter().find(|c| c.slug() == norm) {
+        return exact;
+    }
+    match norm.as_str() {
+        "tee" | "tees" | "tshirt" | "tshirts" | "t-shirt" => Category::TShirts,
+        "half-shirt" | "halfshirt" | "halfshirts" => Category::HalfShirts,
+        "shirt" | "shirts" | "full-shirt" | "fullshirt" | "fullshirts" => Category::FullShirts,
+        "jean" | "denim" => Category::Jeans,
+        "trouser" | "pants" => Category::Trousers,
+        "jacket" | "outerwear" => Category::Jackets,
+        "hoodie" | "hoodies" | "polo" | "polos" | "knitwear" => Category::Knitwear,
+        _ => Category::All,
+    }
+}
+
+/// Validates user-entered email addresses beyond bare `'@'` presence checks.
+pub fn is_valid_email(raw: &str) -> bool {
+    let email = raw.trim();
+    if email.is_empty() || email.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    if local.is_empty() || domain.is_empty() || domain.contains('@') {
+        return false;
+    }
+    if domain.starts_with('.') || domain.ends_with('.') || domain.contains("..") {
+        return false;
+    }
+    let Some((_, tld)) = domain.rsplit_once('.') else {
+        return false;
+    };
+    !tld.is_empty()
+}
+
+/// Computes a deterministic 6-digit order reference without risking `u32` overflow on high bags.
+pub fn order_code_for_subtotal(subtotal: u32) -> String {
+    let order_num = (u64::from(subtotal)
+        .saturating_mul(7919)
+        .saturating_add(104729))
+        % 999_999;
+    format!("LL-{order_num:06}")
+}
+
+/// Escapes arbitrary strings for safe interpolation inside single-quoted JS string literals.
+pub fn escape_js_str(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\'' => out.push_str("\\'"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\0' => out.push_str("\\0"),
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '&' => out.push_str("\\u0026"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 pub fn add_to_cart(
     mut store: Signal<StoreState>,
     product_id: usize,
@@ -932,7 +1047,7 @@ pub fn add_to_cart(
         if let Some(existing) = s.cart.iter_mut().find(|item| {
             item.product_id == product_id && item.size == size && item.color_name == color_name
         }) {
-            existing.quantity += 1;
+            existing.quantity = existing.quantity.saturating_add(1).min(99);
         } else {
             s.cart.push(CartItem {
                 product_id,
@@ -960,4 +1075,126 @@ pub fn toggle_wishlist(mut store: Signal<StoreState>, product_id: usize) {
             s.toast = Some(format!("Saved {prod_name} to wishlist"));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_integrity_and_charm_pricing() {
+        assert_eq!(CATALOG.len(), 12);
+        for p in CATALOG {
+            assert!(!p.name.is_empty());
+            assert!(!p.sku.is_empty());
+            assert!(!p.image.to_string().is_empty());
+            assert!(!p.colors.is_empty());
+            assert_eq!(
+                p.price % 100,
+                99,
+                "Product {} ({}) price {} should end in 99",
+                p.id,
+                p.name,
+                p.price
+            );
+            assert!(find_product(p.id).is_some());
+        }
+        assert!(find_product(999).is_none());
+    }
+
+    #[test]
+    fn active_currency_code_tracks_currency_not_country() {
+        let s_gb_inr = StoreState {
+            country_code: "GB".to_string(),
+            currency_code: "INR".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(s_gb_inr.active_currency_code(), "INR");
+        assert!(s_gb_inr.format_price(11999).starts_with('₹'));
+
+        let s_in_usd = StoreState {
+            country_code: "IN".to_string(),
+            currency_code: "USD".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(s_in_usd.active_currency_code(), "USD");
+        assert!(s_in_usd.format_price(11999).starts_with('$'));
+    }
+
+    #[test]
+    fn search_matches_audience_and_text_accurately() {
+        let women_hits: Vec<usize> = CATALOG
+            .iter()
+            .filter(|p| p.search_matches("women"))
+            .map(|p| p.id)
+            .collect();
+        assert!(!women_hits.is_empty());
+        assert!(!women_hits.contains(&7));
+
+        let children_hits: Vec<usize> = CATALOG
+            .iter()
+            .filter(|p| p.search_matches("children"))
+            .map(|p| p.id)
+            .collect();
+        assert!(!children_hits.is_empty());
+        assert!(children_hits.contains(&7));
+
+        // Searching "men" should match menswear via Audience::Men cleanly.
+        assert!(find_product(1).unwrap().search_matches("men"));
+        // Multi-word attribute + color search.
+        assert!(find_product(3).unwrap().search_matches("sage linen"));
+        assert!(!find_product(1).unwrap().search_matches("nonexistent-xyz"));
+    }
+
+    #[test]
+    fn parse_category_slug_handles_case_and_aliases() {
+        assert_eq!(parse_category_slug("T-Shirts"), Category::TShirts);
+        assert_eq!(parse_category_slug("TEES"), Category::TShirts);
+        assert_eq!(parse_category_slug("jeans"), Category::Jeans);
+        assert_eq!(parse_category_slug("hoodies"), Category::Knitwear);
+        assert_eq!(parse_category_slug("unknown-cat"), Category::All);
+    }
+
+    #[test]
+    fn cart_math_and_order_codes_saturate_safely() {
+        let s = StoreState {
+            cart: vec![CartItem {
+                product_id: 9, // Wool Jacket 47999
+                size: "L".to_string(),
+                color_name: "Camel".to_string(),
+                color_hex: "#a47d53".to_string(),
+                quantity: u32::MAX,
+            }],
+            ..Default::default()
+        };
+        assert_eq!(s.subtotal(), u32::MAX);
+        assert_eq!(s.total(true), u32::MAX);
+        assert_eq!(s.cart_count(), u32::MAX);
+        assert_eq!(order_code_for_subtotal(575_988).len(), 9);
+        assert!(order_code_for_subtotal(u32::MAX).starts_with("LL-"));
+    }
+
+    #[test]
+    fn email_validation_rejects_malformed_inputs() {
+        assert!(is_valid_email("client@louislaine.com"));
+        assert!(is_valid_email(" a.b+1@sub.domain.co.in "));
+        assert!(!is_valid_email(""));
+        assert!(!is_valid_email("@"));
+        assert!(!is_valid_email("user@localhost"));
+        assert!(!is_valid_email(".@."));
+        assert!(!is_valid_email("user@domain..com"));
+        assert!(!is_valid_email("user@domain."));
+        assert!(!is_valid_email("user name@domain.com"));
+        assert!(!is_valid_email("a@@domain.com"));
+    }
+
+    #[test]
+    fn js_string_escaping_neutralizes_quotes_and_controls() {
+        let raw = "O'Reilly\\Dir\nLine\"2<script>&";
+        let esc = escape_js_str(raw);
+        assert_eq!(
+            esc,
+            "O\\'Reilly\\\\Dir\\nLine\\\"2\\u003cscript\\u003e\\u0026"
+        );
+    }
 }

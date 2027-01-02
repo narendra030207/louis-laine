@@ -10,14 +10,17 @@ use crate::Route;
 pub fn ProductDetail(id: usize) -> Element {
     let store = use_context::<Signal<StoreState>>();
     let nav = use_navigator();
+    let mut prev_id = use_signal(|| id);
     let mut color_idx = use_signal(|| 0usize);
     let mut selected_size = use_signal(|| "M".to_string());
     let mut show_size_guide = use_signal(|| false);
 
-    use_effect(move || {
-        let _ = id;
+    if *prev_id.peek() != id {
+        prev_id.set(id);
         color_idx.set(0);
-    });
+        selected_size.set("M".to_string());
+        show_size_guide.set(false);
+    }
 
     let Some(product) = find_product(id) else {
         return rsx! {
@@ -44,7 +47,7 @@ pub fn ProductDetail(id: usize) -> Element {
 
     let s = store();
     let price_str = s.format_price(product.price);
-    let currency_code = s.country().currency_code;
+    let currency_code = s.active_currency_code();
 
     rsx! {
         main { class: "pdp-page",

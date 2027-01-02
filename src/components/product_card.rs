@@ -158,7 +158,6 @@ pub fn ProductCard(product: Product, index: usize) -> Element {
                             src: "{product.image}",
                             alt: "{product.name}",
                             class: "prod-photo",
-                            loading: "lazy",
                             decoding: "async",
                         }
                     }

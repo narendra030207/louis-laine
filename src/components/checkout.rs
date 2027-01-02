@@ -1,6 +1,9 @@
 use dioxus::prelude::*;
 
-use crate::components::state::{find_country, find_product, StoreState, COUNTRIES};
+use crate::components::state::{
+    escape_js_str, find_country, find_product, is_valid_email, order_code_for_subtotal, StoreState,
+    COUNTRIES,
+};
 use crate::Route;
 
 #[component]
@@ -25,7 +28,7 @@ pub fn Checkout() -> Element {
     let subtotal_str = s.format_price(subtotal);
     let total = s.total(express_shipping());
     let total_str = s.format_price(total);
-    let currency_code = if s.is_inr() { "INR" } else { "USD" };
+    let currency_code = s.active_currency_code();
 
     if let Some(order_id) = placed_order_id() {
         return rsx! {
@@ -61,7 +64,7 @@ pub fn Checkout() -> Element {
     let submit_order = move |e: FormEvent| {
         e.prevent_default();
         if full_name().trim().is_empty()
-            || !email().contains('@')
+            || !is_valid_email(&email())
             || address().trim().is_empty()
             || city().trim().is_empty()
             || postal().trim().is_empty()
@@ -72,7 +75,7 @@ pub fn Checkout() -> Element {
             return;
         }
         error_msg.set(None);
-        let order_code = format!("LL-{:06}", (subtotal * 7919 + 104729) % 999999);
+        let order_code = order_code_for_subtotal(subtotal);
         store.with_mut(|st| {
             st.cart.clear();
             st.last_order_id = Some(order_code.clone());
@@ -124,7 +127,7 @@ pub fn Checkout() -> Element {
 
                     div { class: "checkout-row-2",
                         div { class: "md3-field",
-                            span { class: "md3-field-label", "Country / Currency" }
+                            span { class: "md3-field-label", "Country" }
                             select {
                                 class: "md3-select",
                                 value: "{s.country_code}",
@@ -134,8 +137,8 @@ pub fn Checkout() -> Element {
                                     let default_state = c.states.first().copied().unwrap_or("");
                                     let js = format!(
                                         "try {{ localStorage.setItem('louis_country', '{}'); localStorage.setItem('louis_state', '{}'); }} catch(_) {{}}",
-                                        c.code,
-                                        default_state.replace('\'', "")
+                                        escape_js_str(c.code),
+                                        escape_js_str(default_state)
                                     );
                                     let _ = document::eval(&js);
                                     store.with_mut(|st| {
@@ -147,7 +150,7 @@ pub fn Checkout() -> Element {
                                     option {
                                         value: "{c.code}",
                                         selected: c.code == s.country_code,
-                                        "{c.name} ({c.currency_symbol.trim()} {c.currency_code})"
+                                        "{c.name} ({c.code})"
                                     }
                                 }
                             }
@@ -163,8 +166,8 @@ pub fn Checkout() -> Element {
                                     let code = store().country_code.clone();
                                     let js = format!(
                                         "try {{ localStorage.setItem('louis_country', '{}'); localStorage.setItem('louis_state', '{}'); }} catch(_) {{}}",
-                                        code,
-                                        st_val.replace('\'', "")
+                                        escape_js_str(&code),
+                                        escape_js_str(&st_val)
                                     );
                                     let _ = document::eval(&js);
                                     store.with_mut(|st| st.state_name = st_val);
@@ -268,7 +271,7 @@ pub fn Checkout() -> Element {
                                     div { class: "cart-item-info",
                                         div { class: "cart-item-top",
                                             span { class: "cart-item-name", "{prod.name}" }
-                                            span { class: "cart-item-price", "{s.format_price(prod.price * item.quantity)}" }
+                                            span { class: "cart-item-price", "{s.format_price(prod.price.saturating_mul(item.quantity))}" }
                                         }
                                         div { class: "cart-item-meta",
                                             span { "{item.color_name}" }

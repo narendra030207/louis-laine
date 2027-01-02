@@ -20,7 +20,7 @@ pub fn CartDrawer() -> Element {
     let total = s.total(false);
     let subtotal_str = s.format_price(subtotal);
     let total_str = s.format_price(total);
-    let currency_code = s.country().currency_code;
+    let currency_code = s.active_currency_code();
 
     let close_drawer = move |_| {
         store.with_mut(|st| st.cart_open = false);
@@ -101,7 +101,7 @@ pub fn CartDrawer() -> Element {
                                 div { class: "cart-item-info",
                                     div { class: "cart-item-top",
                                         span { class: "cart-item-name", "{prod.name}" }
-                                        span { class: "cart-item-price", "{s.format_price(prod.price * item.quantity)}" }
+                                        span { class: "cart-item-price", "{s.format_price(prod.price.saturating_mul(item.quantity))}" }
                                     }
                                     div { class: "cart-item-meta",
                                         span { "{item.color_name}" }
@@ -131,7 +131,7 @@ pub fn CartDrawer() -> Element {
                                                 onclick: move |_| {
                                                     store.with_mut(|st| {
                                                         if let Some(it) = st.cart.get_mut(idx) {
-                                                            it.quantity += 1;
+                                                            it.quantity = it.quantity.saturating_add(1).min(99);
                                                         }
                                                     });
                                                 },

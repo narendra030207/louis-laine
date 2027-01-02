@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 
 use crate::components::auth_prompt::AuthModalSignal;
 use crate::components::product_card::ProductCard;
-use crate::components::state::{Category, CATALOG};
+use crate::components::state::{parse_category_slug, Category, CATALOG};
 use crate::Route;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,40 +47,25 @@ pub fn CategoryFilter(category: String) -> Element {
 
 #[component]
 fn CategoryContent(initial_slug: String) -> Element {
-    let parse_cat = |slug: &str| {
-        Category::ALL
-            .into_iter()
-            .find(|c| c.slug() == slug)
-            .unwrap_or(Category::All)
-    };
-
-    let mut active_cat = use_signal(|| parse_cat(&initial_slug));
+    let mut prev_slug = use_signal(|| initial_slug.clone());
+    let mut active_cat = use_signal(|| parse_category_slug(&initial_slug));
     let mut search_query = use_signal(String::new);
     let mut sort_mode = use_signal(|| SortMode::Featured);
     let mut sort_open = use_signal(|| false);
     let mut auth_modal = use_context::<AuthModalSignal>();
 
-    use_effect(move || {
-        active_cat.set(parse_cat(&initial_slug));
-    });
+    if *prev_slug.peek() != initial_slug {
+        prev_slug.set(initial_slug.clone());
+        active_cat.set(parse_category_slug(&initial_slug));
+    }
 
-    let q = search_query().trim().to_lowercase();
+    let query_snapshot = search_query();
     let cat = active_cat();
 
     let mut items: Vec<_> = CATALOG
         .iter()
         .filter(|p| cat == Category::All || p.category == cat)
-        .filter(|p| {
-            q.is_empty()
-                || p.name.to_lowercase().contains(&q)
-                || p.subtitle.to_lowercase().contains(&q)
-                || p.category.label().to_lowercase().contains(&q)
-                || p.category.short_label().to_lowercase().contains(&q)
-                || p.fabric.to_lowercase().contains(&q)
-                || p.sku.to_lowercase().contains(&q)
-                || p.description.to_lowercase().contains(&q)
-                || p.colors.iter().any(|c| c.name.to_lowercase().contains(&q))
-        })
+        .filter(|p| p.search_matches(&query_snapshot))
         .copied()
         .collect();
 
@@ -89,7 +74,11 @@ fn CategoryContent(initial_slug: String) -> Element {
         SortMode::PriceLow => items.sort_by_key(|p| p.price),
         SortMode::PriceHigh => items.sort_by_key(|p| std::cmp::Reverse(p.price)),
         SortMode::TopRated => {
-            items.sort_by(|a, b| b.rating.total_cmp(&a.rating));
+            items.sort_by(|a, b| {
+                b.rating
+                    .total_cmp(&a.rating)
+                    .then_with(|| b.reviews.cmp(&a.reviews))
+            });
         }
     }
 

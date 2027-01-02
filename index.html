@@ -694,6 +694,8 @@
             document.body.classList.add('app-loaded');
             var loader = document.getElementById('preloader');
             if (loader) loader.remove();
+            var mobileLoader = document.getElementById('ll-mobile-splash');
+            if (mobileLoader) mobileLoader.remove();
           }
         }
       }, 4500);

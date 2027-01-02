@@ -1053,6 +1053,8 @@ body::before {
 .md3-dialog-surface {
     width: 100%;
     max-width: 440px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
     border-radius: 28px;
     padding: 24px;
     background: #211f26;
@@ -3737,6 +3739,26 @@ input[type="range"].ll-slider::-moz-range-thumb {
 /* ============================================================================
    TOAST NOTIFICATION
    ============================================================================ */
+.ll-offline-banner {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: rgba(18, 14, 22, 0.95);
+    border: 1px solid rgba(244, 63, 94, 0.55);
+    color: #f6f0e6;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(16px);
+}
+
 .ll-toast {
     position: fixed;
     bottom: 24px;
@@ -3858,6 +3880,16 @@ input[type="range"].ll-slider::-moz-range-thumb {
         align-items: center;
         justify-content: center;
         line-height: 1;
+    }
+    .ll-toast {
+        bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+        right: 16px;
+        left: 16px;
+        text-align: center;
+    }
+    .ll-offline-banner {
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+        max-width: calc(100vw - 24px);
     }
     .ll-brand {
         gap: 8px;
@@ -4260,6 +4292,7 @@ input[type="range"].ll-slider::-moz-range-thumb {
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
 }
 
 .md3-contact-card-label {
@@ -4275,6 +4308,8 @@ input[type="range"].ll-slider::-moz-range-thumb {
     font-weight: 500;
     color: #f6f0e6;
     text-decoration: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .md3-contact-card-value:hover {
@@ -4812,6 +4847,11 @@ input[type="range"].ll-slider::-moz-range-thumb {
     }
     .shop-sort-field {
         flex: 0 0 132px;
+    }
+    .shop-sort-field .md3-menu-surface {
+        left: auto;
+        min-width: 210px;
+        max-width: calc(100vw - 32px);
     }
     .shop-search-input {
         font-size: 13px;

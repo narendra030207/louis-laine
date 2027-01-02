@@ -14,17 +14,19 @@ pub fn Home() -> Element {
     let store = use_context::<Signal<StoreState>>();
     let mut auth_modal = use_context::<AuthModalSignal>();
     let nav = use_navigator();
-    let stop_flag = use_signal(|| Rc::new(RefCell::new(false)));
+    let stop_flag = use_hook(|| Rc::new(RefCell::new(false)));
+    let effect_flag = stop_flag.clone();
+    let drop_flag = stop_flag;
     let mut hero_color_idx = use_signal(|| 0usize);
 
     use_effect(move || {
-        let flag = stop_flag();
+        let flag = effect_flag.clone();
         *flag.borrow_mut() = false;
         start_hero_bg("hero-ambient-canvas".to_string(), flag);
     });
 
     use_drop(move || {
-        *stop_flag().borrow_mut() = true;
+        *drop_flag.borrow_mut() = true;
     });
 
     let hero_item = &CATALOG[9];

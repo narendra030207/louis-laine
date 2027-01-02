@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::components::auth_prompt::AuthModalSignal;
-use crate::components::state::StoreState;
+use crate::components::state::{is_valid_email, StoreState};
 use crate::Route;
 
 /// Professional Material 3 Contact & Client Concierge page for LOUIS LAINE.
@@ -18,7 +18,8 @@ pub fn Contact() -> Element {
 
     let submit_form = move |e: FormEvent| {
         e.prevent_default();
-        if full_name().trim().is_empty() || !email().contains('@') || message().trim().len() < 10 {
+        if full_name().trim().is_empty() || !is_valid_email(&email()) || message().trim().len() < 10
+        {
             error_msg.set(Some(
                 "Please enter your name, a valid email address, and a message (at least 10 characters)."
                     .to_string(),

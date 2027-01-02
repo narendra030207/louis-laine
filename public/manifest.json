@@ -1,7 +1,7 @@
 {
-  "name": "Louis Laine Lite",
-  "short_name": "Louis Laine Lite",
-  "description": "Real-time haute-couture fashion design studio with Verlet cloth physics, procedural fabric shaders, runway mode, and parametric patterns.",
+  "name": "Louis Laine",
+  "short_name": "Louis Laine",
+  "description": "LOUIS LAINE — Ready-to-Wear Fashion & Smart Custom Wardrobe.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

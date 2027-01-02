@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 
-use crate::components::state::StoreState;
+use crate::components::state::{escape_js_str, StoreState};
 
 const CURRENCY_OPTIONS: [(&str, &str); 2] = [("INR", "INR (₹)"), ("USD", "US Dollar ($)")];
 
@@ -19,7 +19,7 @@ pub fn RegionModal() -> Element {
     };
 
     let persist_currency = |code: &str| {
-        let esc = code.replace('\'', "");
+        let esc = escape_js_str(code);
         let js =
             format!("try {{ localStorage.setItem('louis_currency', '{esc}'); }} catch(_) {{}}");
         let _ = document::eval(&js);

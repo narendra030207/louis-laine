@@ -46,6 +46,8 @@ pub enum Route {
     Contact {},
     #[route("/account")]
     Account {},
+    #[route("/:..segments")]
+    PageNotFound { segments: Vec<String> },
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -330,21 +332,61 @@ fn App() -> Element {
             .app-shell {{ opacity: 0; visibility: hidden; transition: opacity 0.25s ease; }}
             body.app-loaded .app-shell {{ opacity: 1; visibility: visible; }}
             #ll-mobile-splash {{
-                position: fixed; inset: 0; z-index: 99999;
-                display: flex; flex-direction: column; align-items: center; justify-content: center;
-                background: #070709; color: #d4a644; font-family: Georgia, serif;
-                transition: opacity 0.25s ease;
+                position: fixed; inset: 0; z-index: 9998;
+                display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+                background: radial-gradient(circle at 50% 42%, #18131d 0%, #080709 68%);
+                transition: opacity 0.35s ease, visibility 0.35s ease;
+            }}
+            .ll-mobile-progress {{
+                width: 168px; height: 3px; border-radius: 4px; overflow: hidden; position: relative;
+                background: rgba(212, 175, 106, 0.18);
+            }}
+            .ll-mobile-progress::before {{
+                content: ''; position: absolute; inset: 0; border-radius: 4px; width: 100%;
+                background: linear-gradient(90deg, #b58c48, #f3da9f, #d4af6a);
+                animation: llMobileIndeterminate 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+                transform-origin: 0% 50%;
+            }}
+            @keyframes llMobileIndeterminate {{
+                0% {{ transform: translateX(-100%) scaleX(0.2); }}
+                50% {{ transform: translateX(0) scaleX(0.5); }}
+                100% {{ transform: translateX(100%) scaleX(0.2); }}
             }}
             @media (prefers-color-scheme: light) {{
-                #ll-mobile-splash {{ background: #f4efe6; color: #8a641d; }}
+                #ll-mobile-splash {{ background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1ece2 72%); }}
+                .ll-mobile-progress {{ background: rgba(166, 124, 46, 0.2); }}
             }}
-            body.app-loaded #ll-mobile-splash {{ opacity: 0; pointer-events: none; }}
+            body.app-loaded #ll-mobile-splash {{ opacity: 0; visibility: hidden; pointer-events: none; }}
             "#
         }
         document::Stylesheet { rel: "stylesheet", href: MAIN_CSS }
         document::Stylesheet { rel: "stylesheet", href: TAILWIND_CSS }
-        div { id: "ll-mobile-splash",
-            div { style: "font-size: 38px; letter-spacing: 0.14em; font-weight: 600;", "LL" }
+        div { id: "ll-mobile-splash", aria_label: "Loading LOUIS LAINE",
+            svg {
+                width: "68",
+                height: "68",
+                view_box: "0 0 100 100",
+                fill: "none",
+                defs {
+                    linearGradient {
+                        id: "mobile-ll-gold",
+                        x1: "0%",
+                        y1: "0%",
+                        x2: "100%",
+                        y2: "100%",
+                        stop { offset: "0%", stop_color: "#f5de8e" }
+                        stop { offset: "28%", stop_color: "#d4a644" }
+                        stop { offset: "55%", stop_color: "#f9e9a8" }
+                        stop { offset: "80%", stop_color: "#c99635" }
+                        stop { offset: "100%", stop_color: "#e8c462" }
+                    }
+                }
+                path {
+                    d: "M 14.83 12.0 L 22.12 12.0 Q 20.91 12.54 20.91 13.89 L 20.91 60.33 L 68.97 60.33 Q 70.32 60.33 70.86 59.11 L 70.86 66.4 Q 70.32 65.19 68.97 65.19 L 16.05 65.19 L 16.05 13.89 Q 16.05 12.54 14.83 12.0 Z M 34.54 33.46 L 41.83 33.46 Q 40.62 34.0 40.62 35.35 L 40.62 81.93 L 83.28 81.93 Q 84.63 81.93 85.17 80.71 L 85.17 88.0 Q 84.63 86.79 83.28 86.79 L 35.76 86.79 L 35.76 35.35 Q 35.76 34.0 34.54 33.46 Z",
+                    fill: "url(#mobile-ll-gold)",
+                }
+            }
+            div { class: "ll-mobile-progress" }
         }
         div { class: "app-shell",
             Router::<Route> {}
@@ -395,11 +437,22 @@ fn Navbar() -> Element {
     let is_legal_page = matches!(current_route, Route::PrivacyPolicy {} | Route::Terms {});
 
     // Sync Dioxus Router (MemoryHistory on mobile WebView) with Android Back button
-    let can_go_back_now = nav.can_go_back();
-    let _ = document::eval(&format!(
-        "window.__louisCanGoBack = {};",
-        if can_go_back_now { "true" } else { "false" }
-    ));
+    // and reset scroll position smoothly when navigating between routes.
+    let mut prev_route = use_signal(|| current_route.clone());
+    if *prev_route.peek() != current_route {
+        prev_route.set(current_route.clone());
+        let can_go_back_now = nav.can_go_back();
+        let _ = document::eval(&format!(
+            "window.__louisCanGoBack = {}; window.scrollTo({{ top: 0, behavior: 'auto' }});",
+            if can_go_back_now { "true" } else { "false" }
+        ));
+    } else {
+        let can_go_back_now = nav.can_go_back();
+        let _ = document::eval(&format!(
+            "window.__louisCanGoBack = {};",
+            if can_go_back_now { "true" } else { "false" }
+        ));
+    }
     use_effect(move || {
         spawn(async move {
             let mut eval = document::eval(
@@ -544,8 +597,7 @@ fn Navbar() -> Element {
         }
 
         if is_offline() {
-            div {
-                style: "position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; background: rgba(18,14,22,0.95); border: 1px solid rgba(244,63,94,0.55); color: #f6f0e6; font-size: 12px; letter-spacing: 0.08em; box-shadow: 0 18px 46px rgba(0,0,0,0.65); backdrop-filter: blur(16px);",
+            div { class: "ll-offline-banner",
                 span { style: "width: 8px; height: 8px; border-radius: 50%; background: #f43f5e; box-shadow: 0 0 10px rgba(244,63,94,0.85);" }
                 span { "Offline — Reconnecting when signal returns" }
                 a {
@@ -652,6 +704,77 @@ fn Navbar() -> Element {
                         circle { cx: "12", cy: "7", r: "4" }
                     }
                     span { class: "ll-bottom-label", "Account" }
+                }
+            }
+        }
+    }
+}
+
+/// Handles legacy route aliases (`/shop`, `/profile`, `/contact`, `/login`) and unknown 404 paths.
+#[component]
+fn PageNotFound(segments: Vec<String>) -> Element {
+    let nav = use_navigator();
+    let mut auth_modal = use_context::<AuthModalSignal>();
+    let first = segments
+        .first()
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let second = segments.get(1).cloned();
+    let is_legacy = matches!(
+        first.as_str(),
+        "shop"
+            | "products"
+            | "catalog"
+            | "profile"
+            | "user"
+            | "contact"
+            | "login"
+            | "signin"
+            | "signup"
+    );
+
+    use_effect(move || {
+        let f = first.clone();
+        let s = second.clone();
+        match f.as_str() {
+            "shop" | "products" | "catalog" => {
+                if let Some(cat) = s.filter(|v| !v.is_empty()) {
+                    nav.replace(Route::CategoryFilter { category: cat });
+                } else {
+                    nav.replace(Route::CategoryPage {});
+                }
+            }
+            "profile" | "user" => {
+                nav.replace(Route::Account {});
+            }
+            "contact" => {
+                nav.replace(Route::Contact {});
+            }
+            "login" | "signin" | "signup" => {
+                auth_modal.0.set(true);
+                nav.replace(Route::Home {});
+            }
+            _ => {}
+        }
+    });
+
+    if is_legacy {
+        return rsx! {
+            main { class: "login-page" }
+        };
+    }
+
+    rsx! {
+        main { class: "login-page",
+            div { class: "auth-popup-card login-page-card", style: "max-width: 480px; text-align: center; padding: 40px 28px;",
+                div { class: "section-eyebrow", "404 — Page Not Found" }
+                h1 { class: "legal-title", style: "font-size: 32px; margin: 10px 0 8px;", "Route Unavailable" }
+                p { class: "auth-subtitle", style: "margin-bottom: 22px;",
+                    "The page you requested does not exist. Return to LOUIS LAINE or explore our readymade collections."
+                }
+                div { style: "display: flex; flex-direction: column; gap: 10px;",
+                    Link { to: Route::Home {}, class: "btn-gold", style: "width: 100%;", "Back to Home" }
+                    Link { to: Route::CategoryPage {}, class: "btn-ghost", style: "width: 100%;", "Browse Categories" }
                 }
             }
         }

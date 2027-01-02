@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use crate::components::state::{escape_js_str, is_valid_email};
 use crate::Route;
 
 /// Controls whether the AirlogCloud-style top-right / bottom-sheet auth popup is open.
@@ -45,10 +46,10 @@ pub fn clear_user_session(mut auth_user: Signal<Option<AuthUser>>) {
 }
 
 fn persist_user_js(user: &AuthUser) -> String {
-    let name = user.name.replace('\'', "");
-    let email = user.email.replace('\'', "");
-    let provider = user.provider.replace('\'', "");
-    let picture = user.picture.as_deref().unwrap_or("").replace('\'', "");
+    let name = escape_js_str(&user.name);
+    let email = escape_js_str(&user.email);
+    let provider = escape_js_str(&user.provider);
+    let picture = escape_js_str(user.picture.as_deref().unwrap_or(""));
     format!(
         "if (typeof window.__louisSaveSession === 'function') {{ window.__louisSaveSession({{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}); }} else {{ try {{ var u = {{ name: '{name}', email: '{email}', provider: '{provider}', picture: '{picture}' }}; localStorage.setItem('louis_user_name', u.name); localStorage.setItem('louis_user_email', u.email); localStorage.setItem('louis_user_provider', u.provider); if (u.picture) {{ localStorage.setItem('louis_user_picture', u.picture); }} else {{ localStorage.removeItem('louis_user_picture'); }} if (window.LouisAndroidBridge && typeof window.LouisAndroidBridge.saveSession === 'function') {{ window.LouisAndroidBridge.saveSession(JSON.stringify(u)); }} window.dispatchEvent(new CustomEvent('louis-auth-changed', {{ detail: u }})); }} catch(_) {{}} }}"
     )
@@ -172,7 +173,7 @@ pub fn AuthFormBody(
         let password = password_input();
         let raw_name = name_input().trim().to_string();
 
-        if email.is_empty() || !email.contains('@') || !email.contains('.') {
+        if !is_valid_email(&email) {
             error_msg.set(Some("Please enter a valid email address.".to_string()));
             return;
         }
